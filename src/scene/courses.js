@@ -4,6 +4,11 @@ const { jade, sky, sand, ink } = PALETTE;
 
 // Course registry. `control` is a closed loop on the XZ plane; layout entries are lap fractions
 // (boostPads: [frac, lat], itemRows: frac, rocks: [frac, lat, radius]).
+// theme.sky: Preetham parameters (turbidity, rayleigh, mie, mieG), the sun's elevation and azimuth in degrees
+// (azimuth 0 is +z, 90 is +x; the light, sky, fog and water all use this sun), and the palette tint: the sky's
+// colour is pulled toward a horizon-to-zenith ramp by `tint` (0..1) at Preetham's luminance, scaled by `exposure`.
+// cloudShade scales the horizon colour into the clouds' shadow side. theme.fog: exponential height fog, `density`
+// per metre at height `base`, falling off as exp(-falloff * height). envIntensity scales scene.environment.
 // theme.props colours the decor and scenery meshes; theme.grade is the LUT grade spec (see scene/grade.js).
 // theme.water: sigma is the Beer–Lambert absorption per metre (r, g, b), scatter the colour of deep water,
 // maxDepth and laneDepth the open-sea and lane-centre depths in metres, bed the [sand, rock] colours of the bed
@@ -24,8 +29,13 @@ export const COURSES = [
     },
     landmark: 'lighthouse',
     theme: {
-      skyTop: ROLE.skyTop, skyHorizon: ROLE.skyHorizon, fogNear: 220, fogFar: 1150,
-      sunColor: ROLE.sun, sunIntensity: 2.3, hemiSky: ROLE.hemiSky, hemiGround: ROLE.hemiGround, hemiIntensity: 1.15,
+      sky: {
+        turbidity: 2, rayleigh: 1, mie: 0.003, mieG: 0.8, elevation: 50, azimuth: 52,
+        zenith: ROLE.skyTop, horizon: ROLE.skyHorizon, tint: 0.9, exposure: 0.34, cloudShade: 0.5,
+      },
+      fog: { density: 0.001, falloff: 0.012, base: 0 },
+      sunColor: ROLE.sun, sunIntensity: 2.3, hemiSky: ROLE.hemiSky, hemiGround: ROLE.hemiGround, hemiIntensity: 0.95,
+      envIntensity: 0.5,
       water: {
         sigma: [0.5, 0.13, 0.085], scatter: ROLE.waterScatter, maxDepth: 14, laneDepth: 5, bed: [ROLE.bedSand, ROLE.stone],
       },
@@ -57,8 +67,13 @@ export const COURSES = [
     },
     landmark: 'iceArch',
     theme: {
-      skyTop: sky[600], skyHorizon: sky[50], fogNear: 180, fogFar: 1050,
-      sunColor: sand[50], sunIntensity: 2.0, hemiSky: sky[50], hemiGround: ink[500], hemiIntensity: 1.25,
+      sky: {
+        turbidity: 2.5, rayleigh: 1.2, mie: 0.003, mieG: 0.82, elevation: 28, azimuth: 150,
+        zenith: sky[600], horizon: sky[50], tint: 0.9, exposure: 0.34, cloudShade: 0.55,
+      },
+      fog: { density: 0.0016, falloff: 0.03, base: 0 },
+      sunColor: sand[50], sunIntensity: 2.0, hemiSky: sky[50], hemiGround: ink[500], hemiIntensity: 1.05,
+      envIntensity: 0.5,
       water: { sigma: [0.35, 0.11, 0.08], scatter: sky[800], maxDepth: 40, laneDepth: 10, bed: [jade[100], sky[200]] },
       waterFoam: ROLE.waterFoam,
       mapLine: sky[500],

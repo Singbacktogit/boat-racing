@@ -8,6 +8,7 @@ The captain select screen has a course picker (`#course-picker`, top right). It 
 - `course-picker-click`: the `Previous course` / `Next course` buttons (`#course-prev`, `#course-next`) do the same and give focus back, so a later Enter starts the race.
 - `course-race`: `Race!`, Enter, double-clicking a card, `Restart race`, and `Race again` all race on the selected course (`game.course.id`).
 - `course-cleanup`: switching disposes the old course. `game.scene.children.length` is the same before and after a round trip, and GPU geometry and texture counts stay flat across repeated switches.
+- `course-sky`: each course has its own Preetham sky (sun elevation and azimuth from `theme.sky`), clouds that reflect in the water, and exponential height fog that fades distant land and water into the sky colour in the view direction. The sun direction (`game.world.sunDir`) differs per course, so shadows and the water's sun glint move with the course.
 - `course-water`: the water shelves from the bed showing through in the shallows to deep scatter colour in the lane centre and the open sea (Beer–Lambert over `bedTex`), fades into the bank colour at the waterline, has foam at the shore and around rocks, dashed streaks and ripples that flow along the lane, and caustics that fade with depth.
 
 ## How to get to it (user POV)
@@ -29,6 +30,7 @@ Preconditions:
 
 ## Gotchas
 
+- Since P3 a switch also re-bakes the sky into a PMREM (≈ 2–6 ms) and refits the fog colours (≈ 1 ms). `renderer.info.memory.textures` stays flat across switches.
 - A course switch rebuilds the whole track (the lane and bed maps take ≈ 170 ms since P2, up from ≈ 95 ms). A `tide.snap` taken in the same tick as the switch can still show the previous camera, so wait one frame first.
 - The canvas PNG shows no DOM. The picker is only visible in a composite screenshot.
 - The player still beaches on the right bank of Sunny Shoals if nothing steers after GO (see race-start). Racing frames of a beached boat show only the shallow lane edge.

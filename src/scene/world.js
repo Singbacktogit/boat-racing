@@ -1,9 +1,41 @@
 import * as THREE from 'three';
+import { PALETTE } from '../palette.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { LUTPass } from 'three/examples/jsm/postprocessing/LUTPass.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { buildGradeLut } from './grade.js';
+import { HEIGHT_FOG, UPPER_ELEVATION } from './fog.js';
+
+const DEG = Math.PI / 180;
+const LUMA = /* glsl */'vec3(0.2126, 0.7152, 0.0722)';
+
+// three's Preetham sky with two patches: the sun disc can be switched off (for the environment bake, where
+// the water and the standard materials already draw the sun as a direct light), and the colour is pulled
+// toward a palette ramp (horizon to zenith) while keeping Preetham's luminance, then scaled by uExposure.
+function makeSky() {
+  const sky = new Sky();
+  sky.scale.setScalar(1000);
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  const m = sky.material;
+  Object.assign(m.uniforms, {
+    uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
+    uTint: { value: 0 }, uExposure: { value: 1 }, uSunDisc: { value: 1 },
+  });
+  const patch = (from, to) => {
+    if (!m.fragmentShader.includes(from)) throw new Error(`Sky shader patch not found: ${from}`);
+    m.fragmentShader = m.fragmentShader.replace(from, to);
+  };
+  patch('uniform vec3 up;', 'uniform vec3 up; uniform vec3 uZenith, uHorizon; uniform float uTint, uExposure, uSunDisc;');
+  patch('* sundisk;', '* sundisk * uSunDisc;');
+  patch('gl_FragColor = vec4( retColor, 1.0 );', `
+      vec3 ramp = mix(uHorizon, uZenith, 1.0 - pow(1.0 - clamp(direction.y, 0.0, 1.0), 4.0));
+      vec3 tinted = ramp * (dot(retColor, ${LUMA}) / dot(ramp, ${LUMA}));
+      gl_FragColor = vec4(mix(retColor, tinted, uTint) * uExposure, 1.0);`);
+  return sky;
+}
 
 // Where the select screen floats the captain preview, far off every course.
 export const SHOWCASE = new THREE.Vector3(60, 0, -650);
@@ -21,15 +53,15 @@ export class World {
     container.appendChild(r.domElement);
 
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color();
-    scene.fog = new THREE.Fog();
+    scene.fog = new THREE.FogExp2(0xffffff); // only its density is used, see fog.js
 
     this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2600);
     this.camera.position.set(0, 50, 100);
 
     this.hemi = new THREE.HemisphereLight();
     scene.add(this.hemi);
-    this.sunDir = new THREE.Vector3(0.45, 0.75, 0.35).normalize();
+    // The one sun direction: the light, the sky, the fog and the water all hold this vector. setTheme aims it.
+    this.sunDir = new THREE.Vector3(0, 1, 0);
     const sun = this.sun = new THREE.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -38,31 +70,11 @@ export class World {
     sun.shadow.bias = -0.0008;
     scene.add(sun, sun.target);
 
-    // Sky dome
-    const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: {
-        top: { value: new THREE.Color() },
-        bottom: { value: new THREE.Color() },
-        sunDir: { value: this.sunDir },
-      },
-      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; varying vec3 vDir;
-        void main(){
-          vec3 d = normalize(vDir);
-          float h = clamp(d.y * 1.6, 0.0, 1.0);
-          vec3 c = mix(bottom, top, pow(h, 0.7));
-          float s = max(dot(d, sunDir), 0.0);
-          c += vec3(1.0, 0.9, 0.7) * (pow(s, 700.0) * 4.0 + pow(s, 10.0) * 0.25);
-          gl_FragColor = vec4(c, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), skyMat);
-    this.sky.frustumCulled = false;
-    this.sky.renderOrder = -10;
+    this.sky = makeSky();
+    this.sky.material.uniforms.sunPosition.value = this.sunDir;
     scene.add(this.sky);
+    HEIGHT_FOG.sunDir = this.sunDir;
+    this.pmrem = new THREE.PMREMGenerator(r);
 
     this._addClouds();
 
@@ -85,7 +97,8 @@ export class World {
   }
 
   _addClouds() {
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x99aabb, fog: false });
+    // Foam-white puffs; the shadowed side takes the course's sky tint through the emissive term.
+    const mat = this.cloudMat = new THREE.MeshLambertMaterial({ color: PALETTE.foam, fog: false });
     const geo = new THREE.IcosahedronGeometry(1, 1);
     this.clouds = new THREE.Group();
     for (let i = 0; i < 22; i++) {
@@ -108,20 +121,72 @@ export class World {
   }
 
   setTheme(th) {
-    const u = this.sky.material.uniforms;
-    this.scene.background.set(th.skyHorizon);
-    this.scene.fog.color.set(th.skyHorizon);
-    this.scene.fog.near = th.fogNear;
-    this.scene.fog.far = th.fogFar;
-    u.top.value.set(th.skyTop);
-    u.bottom.value.set(th.skyHorizon);
+    const sk = th.sky, u = this.sky.material.uniforms;
+    this.sunDir.setFromSphericalCoords(1, (90 - sk.elevation) * DEG, sk.azimuth * DEG);
+    u.turbidity.value = sk.turbidity;
+    u.rayleigh.value = sk.rayleigh;
+    u.mieCoefficient.value = sk.mie;
+    u.mieDirectionalG.value = sk.mieG;
+    u.uZenith.value.set(sk.zenith);
+    u.uHorizon.value.set(sk.horizon);
+    u.uTint.value = sk.tint;
+    u.uExposure.value = sk.exposure;
+    this.cloudMat.emissive.set(sk.horizon).multiplyScalar(sk.cloudShade);
+    this.scene.fog.density = th.fog.density;
+    HEIGHT_FOG.falloff = th.fog.falloff;
+    HEIGHT_FOG.base = th.fog.base;
     this.hemi.color.set(th.hemiSky);
     this.hemi.groundColor.set(th.hemiGround);
     this.hemi.intensity = th.hemiIntensity;
+    this.scene.environmentIntensity = th.envIntensity;
     this.sun.color.set(th.sunColor);
     this.sun.intensity = th.sunIntensity;
+    this._fitFogToSky();
+    this._bakeEnvironment();
     this.lutPass.lut?.dispose();
     this.lutPass.lut = buildGradeLut(th.grade);
+  }
+
+  // Reads the sky's linear radiance at the horizon and UPPER_ELEVATION, toward and away from the sun and at
+  // 90 degrees to it, and fits HEIGHT_FOG's horizon/upper colours and azimuth falloff to them.
+  _fitFogToSky() {
+    const r = this.renderer, rt = this._probe ??= new THREE.WebGLRenderTarget(5, 1, { type: THREE.HalfFloatType });
+    const cam = new THREE.PerspectiveCamera(0.5, 1, 0.1, 10), az = Math.atan2(this.sunDir.x, this.sunDir.z), up = UPPER_ELEVATION * DEG;
+    const dirs = [[az, 0], [az + Math.PI, 0], [az, up], [az + Math.PI, up], [az + Math.PI / 2, 0]];
+    this.sky.position.set(0, 0, 0);
+    const autoClear = r.autoClear;
+    r.autoClear = false; // each sample writes one pixel of the same target
+    dirs.forEach(([a, e], i) => {
+      cam.lookAt(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+      rt.viewport.set(i, 0, 1, 1);
+      r.setRenderTarget(rt);
+      r.render(this.sky, cam);
+    });
+    r.autoClear = autoClear;
+    r.setRenderTarget(null);
+    const px = new Uint16Array(5 * 4);
+    r.readRenderTargetPixels(rt, 0, 0, 5, 1, px);
+    const c = dirs.map((_, i) => new THREE.Color().fromArray([0, 1, 2].map((k) => THREE.DataUtils.fromHalfFloat(px[i * 4 + k]))));
+    const f = HEIGHT_FOG, lum = (x) => 0.2126 * x.r + 0.7152 * x.g + 0.0722 * x.b;
+    f.horizonSun.copy(c[0]); f.horizonAnti.copy(c[1]); f.upperSun.copy(c[2]); f.upperAnti.copy(c[3]);
+    // the side sample sits at s = 0.5^sunK between the anti-sun and sun horizons
+    const t = (lum(c[4]) - lum(c[1])) / (lum(c[0]) - lum(c[1]) || 1);
+    f.sunK = Math.log(Math.min(0.98, Math.max(0.02, t))) / Math.log(0.5);
+  }
+
+  // Sky and clouds into a PMREM, for scene.environment and the water's reflection. Once per course.
+  _bakeEnvironment() {
+    const scene = this.scene, u = this.sky.material.uniforms, keep = scene.children.map((c) => [c, c.visible]);
+    for (const c of scene.children) c.visible = c.isLight || c === this.sky || c === this.clouds;
+    this.sky.position.set(0, 0, 0);
+    this.clouds.position.set(0, 0, 0);
+    u.uSunDisc.value = 0;
+    const env = this.pmrem.fromScene(scene, 0, 1, 3000);
+    u.uSunDisc.value = 1;
+    for (const [c, v] of keep) c.visible = v;
+    this.envTarget?.dispose();
+    this.envTarget = env;
+    scene.environment = env.texture;
   }
 
   setShadowTarget(p) {

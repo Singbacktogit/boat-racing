@@ -84,8 +84,8 @@ class Game {
     this.track?.dispose();
     this.course = COURSES.find((c) => c.id === id);
     this.track = new Track(this.scene, this.course);
-    this.water.setTrack(this.track);
     this.world.setTheme(this.course.theme);
+    this.water.setTrack(this.track, this.scene.environment);
     this.boxes.build();
     this.hud.buildMap();
     this.menus.updateCourse(this.course);

@@ -37,7 +37,7 @@ uniform vec3 uBedSand;
 uniform vec3 uBedRock;
 uniform vec3 uWetSand;
 uniform vec3 uFoam;
-uniform vec3 uSky;
+uniform sampler2D envMap;
 uniform sampler2D uLaneTex;
 uniform sampler2D uPhaseTex;
 uniform sampler2D uBedTex;
@@ -49,6 +49,7 @@ uniform float uPhaseK;
 varying vec3 vWorld;
 varying vec3 vNrm;
 #include <fog_pars_fragment>
+#include <cube_uv_reflection_fragment>
 
 vec2 hash22(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -68,9 +69,11 @@ vec3 noised(vec2 p) {
     ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * k + vec2(vb, vc) - va));
 }
 
-// What the surface reflects. P3 replaces the flat sky colour with the environment map.
+// What the surface reflects: the sky and clouds from the course's PMREM, slightly blurred.
 vec3 reflection(vec3 n, vec3 v) {
-  return uSky;
+  vec3 r = reflect(-v, n);
+  r.y = abs(r.y);
+  return textureCubeUV(envMap, r, 0.06).rgb;
 }
 
 void main() {
@@ -178,14 +181,14 @@ export class Water {
         THREE.UniformsLib.fog,
         {
           uTime: { value: 0 },
-          uSunDir: { value: sunDir.clone() },
+          uSunDir: { value: null },
           uSigma: { value: new THREE.Vector3() },
           uScatter: { value: new THREE.Color() },
           uBedSand: { value: new THREE.Color() },
           uBedRock: { value: new THREE.Color() },
           uWetSand: { value: new THREE.Color() },
           uFoam: { value: new THREE.Color() },
-          uSky: { value: new THREE.Color() },
+          envMap: { value: null },
           uLaneTex: { value: null },
           uPhaseTex: { value: null },
           uBedTex: { value: null },
@@ -200,12 +203,14 @@ export class Water {
       fragmentShader: frag,
       fog: true,
     });
+    this.material.uniforms.uSunDir.value = sunDir; // shared with World, not a copy
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
   }
 
-  setTrack(track) {
+  // envMap is the course's PMREM (World sets scene.environment in setTheme, so call this after it).
+  setTrack(track, envMap) {
     const u = this.material.uniforms, th = track.theme;
     this.mesh.position.set(track.center.x, 0, track.center.z);
     u.uLaneTex.value = track.laneTex;
@@ -223,7 +228,21 @@ export class Water {
     // the bank's colour where it crosses the waterline (70% of the way from its first to its second ring)
     u.uWetSand.value.set(th.bank[0]).lerp(new THREE.Color(th.bank[1]), 0.7);
     u.uFoam.value.set(th.waterFoam);
-    u.uSky.value.set(th.skyHorizon);
+    u.envMap.value = envMap;
+    this._useCubeUV(envMap.image.height);
+  }
+
+  // The defines three derives for a CubeUV (PMREM) texture of this height; see generateCubeUVSize in WebGLPrograms.
+  _useCubeUV(height) {
+    const maxMip = Math.log2(height) - 2, m = this.material;
+    if (m.defines.CUBEUV_TEXEL_HEIGHT === 1 / height) return;
+    m.defines = {
+      ENVMAP_TYPE_CUBE_UV: '',
+      CUBEUV_TEXEL_WIDTH: 1 / (3 * Math.max(2 ** maxMip, 7 * 16)),
+      CUBEUV_TEXEL_HEIGHT: 1 / height,
+      CUBEUV_MAX_MIP: maxMip.toFixed(1),
+    };
+    m.needsUpdate = true;
   }
 
   update(t) { this.material.uniforms.uTime.value = t; }

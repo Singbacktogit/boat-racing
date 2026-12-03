@@ -37,9 +37,9 @@ Phases run one after another, one commit each.
 - [x] The CPU `waveHeight` parity is unchanged.
 
 ## P3 Sky and light
-- [ ] A Preetham `Sky` with palette tint replaces the gradient dome. The clouds stay.
-- [ ] PMREM from the sky drives `scene.environment` and the water's Fresnel reflection (this replaces `uSky`).
-- [ ] Exponential height fog coloured by the sky in the view direction, on the water, the banks and the scenery.
+- [x] A Preetham `Sky` with palette tint replaces the gradient dome. The clouds stay.
+- [x] PMREM from the sky drives `scene.environment` and the water's Fresnel reflection (this replaces `uSky`).
+- [x] Exponential height fog coloured by the sky in the view direction, on the water, the banks and the scenery.
 
 ## P4 Atlas pipeline
 - [ ] `buildAtlas(entries, { padding })`: shelf packing, edge-extruded padding, a JSON frame map `{ name: { x, y, w, h, u0, v0, u1, v1 } }`, and an optional flipbook (`name_0..n`). The atlas is drawn with canvas at load time.
