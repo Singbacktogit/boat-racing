@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.verify-run/
+verify-artifacts/
+*.log
+.env*
+.claude/settings.local.json
