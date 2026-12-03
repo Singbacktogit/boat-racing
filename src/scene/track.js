@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
+import { ROLE } from '../palette.js';
 import { waveHeight } from './water.js';
 import { SHOWCASE } from './world.js';
 
@@ -319,9 +320,9 @@ export class Track {
         g.fillStyle = (x + y) % 2 ? '#111' : '#fff';
         g.fillRect(x * s, y * s, s, s);
       }
-      g.fillStyle = '#0b3a6b';
+      g.fillStyle = ROLE.uiPanel;
       g.fillRect(w * 0.25, 10, w * 0.5, hh - 20);
-      g.fillStyle = '#ffb43a';
+      g.fillStyle = ROLE.uiAccent;
       g.font = 'italic bold 84px Impact, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('TIDE RUSH', w / 2, hh / 2 + 4);
@@ -358,7 +359,8 @@ export class Track {
     }
     // ice arch spanning the lane, with crystal spires at its feet
     const i = Math.round(130 / this.spacing), p = this.pos[i];
-    const ice = new THREE.MeshStandardMaterial({ color: 0xbfeaff, roughness: 0.12, emissive: 0x1d5f80, emissiveIntensity: 0.35, transparent: true, opacity: 0.88, flatShading: true });
+    const pr = this.theme.props;
+    const ice = new THREE.MeshStandardMaterial({ color: pr.ice, roughness: 0.12, emissive: pr.iceGlow, emissiveIntensity: 0.35, transparent: true, opacity: 0.88, flatShading: true });
     const arch = new THREE.Group();
     const ring = new THREE.Mesh(new THREE.TorusGeometry(hw + 6, 2.6, 7, 28, Math.PI), ice);
     ring.scale.y = 1.15;
@@ -479,7 +481,7 @@ export class Track {
   }
 
   _buildDecor() {
-    const hw = this.halfWidth, R = this.rand, alpine = this.theme.decor === 'alpine';
+    const hw = this.halfWidth, R = this.rand, alpine = this.theme.decor === 'alpine', pr = this.theme.props;
     const trees = [], rocks = [], bushes = [];
     for (let i = 0; i < this.N; i += alpine ? 8 : 11) {
       const side = R() < 0.5 ? -1 : 1;
@@ -495,19 +497,19 @@ export class Track {
     const cone = (r, h, y, seg = 8) => new THREE.ConeGeometry(r, h, seg).translate(0, y, 0);
     if (alpine) {
       this._instances(trees,
-        [new THREE.CylinderGeometry(0.35, 0.5, 3, 6).translate(0, 1.5, 0), lam(0x5b4030)],
-        [mergeGeometries([cone(3, 4.5, 4.5), cone(2.3, 3.8, 7), cone(1.5, 3.2, 9.3)]), lam(0x23563b, { flatShading: true })],
-        [mergeGeometries([cone(1.8, 1.6, 6.15), cone(1.4, 1.4, 8.4), cone(0.95, 1.3, 10.4)]), lam(0xf4f8fb, { flatShading: true })]);
-      this._instances(bushes, [new THREE.DodecahedronGeometry(1.4, 0).translate(0, 0.6, 0), lam(0xeef4f8, { flatShading: true })]);
+        [new THREE.CylinderGeometry(0.35, 0.5, 3, 6).translate(0, 1.5, 0), lam(pr.trunk)],
+        [mergeGeometries([cone(3, 4.5, 4.5), cone(2.3, 3.8, 7), cone(1.5, 3.2, 9.3)]), lam(pr.canopy, { flatShading: true })],
+        [mergeGeometries([cone(1.8, 1.6, 6.15), cone(1.4, 1.4, 8.4), cone(0.95, 1.3, 10.4)]), lam(pr.canopyTop, { flatShading: true })]);
+      this._instances(bushes, [new THREE.DodecahedronGeometry(1.4, 0).translate(0, 0.6, 0), lam(pr.bush, { flatShading: true })]);
     } else {
       this._instances(trees,
-        [new THREE.CylinderGeometry(0.3, 0.5, 7, 6).translate(0, 3.5, 0), lam(0x8b6a43)],
-        [cone(3.6, 1.6, 7.4, 7), lam(0x2f9e44, { flatShading: true })],
-        [cone(2.3, 1.3, 8.1, 6), lam(0x5cc24f, { flatShading: true })]);
-      this._instances(bushes, [new THREE.IcosahedronGeometry(1.5, 0).translate(0, 0.8, 0), lam(0x3f9a3a, { flatShading: true })]);
+        [new THREE.CylinderGeometry(0.3, 0.5, 7, 6).translate(0, 3.5, 0), lam(pr.trunk)],
+        [cone(3.6, 1.6, 7.4, 7), lam(pr.canopy, { flatShading: true })],
+        [cone(2.3, 1.3, 8.1, 6), lam(pr.canopyTop, { flatShading: true })]);
+      this._instances(bushes, [new THREE.IcosahedronGeometry(1.5, 0).translate(0, 0.8, 0), lam(pr.bush, { flatShading: true })]);
     }
     this._instances(rocks, [new THREE.DodecahedronGeometry(1.6, 0).scale(1.3, 0.8, 1.1).translate(0, 0.9, 0),
-      new THREE.MeshStandardMaterial({ color: alpine ? 0x7c858c : 0x8d8f95, flatShading: true, roughness: 1 })]);
+      new THREE.MeshStandardMaterial({ color: pr.stone, flatShading: true, roughness: 1 })]);
 
     if (alpine) {
       // ice floes in the open water beyond the banks
@@ -521,12 +523,12 @@ export class Track {
         floes.push(this._m4(x, 0, z, R() * 6, sc * (1 + R()), sc * (0.35 + R() * 0.4), sc));
       }
       this._instances(floes, [new THREE.DodecahedronGeometry(1, 0),
-        new THREE.MeshStandardMaterial({ color: 0xe6f6ff, emissive: 0x2a6f8f, emissiveIntensity: 0.25, roughness: 0.3, flatShading: true })]);
+        new THREE.MeshStandardMaterial({ color: pr.floe, emissive: pr.iceGlow, emissiveIntensity: 0.25, roughness: 0.3, flatShading: true })]);
     }
   }
 
   _buildScenery() {
-    const R = this.rand, c = this.center, alpine = this.theme.decor === 'alpine';
+    const R = this.rand, c = this.center, alpine = this.theme.decor === 'alpine', pr = this.theme.props;
     const big = [], small = [];
     const n = alpine ? 26 : 16;
     for (let k = 0; k < n; k++) {
@@ -549,11 +551,11 @@ export class Track {
     const mat = (col) => new THREE.MeshLambertMaterial({ color: col, flatShading: true });
     if (alpine) {
       const peak = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
-      this._instances(big, [peak, mat(0x5d6b78)]);
-      this._instances(small, [peak, mat(0xf2f7fb)]);
+      this._instances(big, [peak, mat(pr.hill)]);
+      this._instances(small, [peak, mat(pr.hillRim)]);
     } else {
-      this._instances(big, [new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x5da33f)]);
-      this._instances(small, [new THREE.CylinderGeometry(1, 1, 1, 16), mat(0xead79e)]);
+      this._instances(big, [new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(pr.hill)]);
+      this._instances(small, [new THREE.CylinderGeometry(1, 1, 1, 16), mat(pr.hillRim)]);
     }
   }
 

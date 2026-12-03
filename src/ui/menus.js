@@ -2,6 +2,7 @@ import { CHARACTERS } from '../characters.js';
 import { COURSES } from '../scene/courses.js';
 import { fmtTime, ordinal } from './hud.js';
 import { sfx } from '../audio/sfx.js';
+import { ROLE, alpha } from '../palette.js';
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['title-screen', 'select-screen', 'pause-screen', 'results-screen'];
@@ -70,10 +71,10 @@ export class Menus {
     path.closePath();
     g.clearRect(0, 0, W, H);
     g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(0,20,40,.7)'; g.lineWidth = 9; g.stroke(path);
-    g.strokeStyle = `#${course.theme.waterLane.toString(16).padStart(6, '0')}`; g.lineWidth = 5; g.stroke(path);
+    g.strokeStyle = alpha(ROLE.uiShade, 0.7); g.lineWidth = 9; g.stroke(path);
+    g.strokeStyle = course.theme.waterLane; g.lineWidth = 5; g.stroke(path);
     const [sx, sy] = proj(tr.pos[0]);
-    g.fillStyle = '#fff'; g.fillRect(sx - 4, sy - 4, 8, 8);
+    g.fillStyle = ROLE.uiText; g.fillRect(sx - 4, sy - 4, 8, 8);
   }
 
   showResults(order, final) {

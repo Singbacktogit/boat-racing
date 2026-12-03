@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { CONFIG, lerpAngle } from './config.js';
+import { applyCssTokens } from './palette.js';
 import { CHARACTERS } from './characters.js';
 import { World, SHOWCASE } from './scene/world.js';
 import { Water, waveHeight } from './scene/water.js';
@@ -348,4 +349,5 @@ class Game {
   }
 }
 
+applyCssTokens();
 window.game = new Game();

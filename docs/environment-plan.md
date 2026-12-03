@@ -19,16 +19,17 @@ Phases run one after another, one commit each.
 
 - Probe: `/verify-tide-rush`. Sunny Shoals, a fixed captain, the countdown camera (frozen view) and one cruise segment.
 - Draw calls: `game.world.renderer.info.render.calls`, the median of 30 frames.
+  Since P1, `World.render()` resets `info` itself, so the count covers the whole frame: the shadow pass (about 165 calls on Sunny Shoals) and the two post passes. Before P1 the counter dropped the shadow pass. The P1 baseline on the whole-frame count is 490–500 (the rival line-up moves it by about ±5).
 - Frame time: the median and p95 of `performance.now()` deltas over 300 frames in the active visible tab, as 3 runs. Report the spread. When the spread is larger than the change, say so.
 - The baseline is the commit before the phase. Fail if the median frame time regresses by more than 25% or draw calls rise by more than 20% without a stated reason.
 - Frames: before and after PNGs in `verify-artifacts/env-pN/` (the folder is gitignored).
 
 ## P1 Palette and grade
-- [ ] `src/palette.js`: tokens `jade`, `sky`, `sand` (pastel yellow) as ramps, plus `ink`/`foam` neutrals, plus a `ROLE` map. `applyCssTokens()` writes `--jade-500`-style variables on `:root`.
-- [ ] Course themes take their colours from tokens. Glacier Fjord keeps its icy identity while staying inside the palette.
-- [ ] CSS repainted from `var(--…)` only. Pastel yellow is used for fills and accents with dark text, and the contrast is checked.
-- [ ] `grade.js`: a 32³ LUT generated in code per course from a small grade spec, applied after ACES tonemapping (EffectComposer: RenderPass, then OutputPass, then LUTPass, with MSAA kept via the render target's samples).
-- [ ] Live: title, select, HUD and both courses checked. The colour share is measured on frames (the jade/sky/sand pixel share).
+- [x] `src/palette.js`: tokens `jade`, `sky`, `sand` (pastel yellow) as ramps, plus `ink`/`foam` neutrals, plus a `ROLE` map. `applyCssTokens()` writes `--jade-500`-style variables on `:root`.
+- [x] Course themes take their colours from tokens. Glacier Fjord keeps its icy identity while staying inside the palette.
+- [x] CSS repainted from `var(--…)` only. Pastel yellow is used for fills and accents with dark text, and the contrast is checked.
+- [x] `grade.js`: a 32³ LUT generated in code per course from a small grade spec, applied after ACES tonemapping (EffectComposer: RenderPass, then OutputPass, then LUTPass, with MSAA kept via the render target's samples).
+- [x] Live: title, select, HUD and both courses checked. The colour share is measured on frames (the jade/sky/sand pixel share).
 
 ## P2 Water depth
 - [ ] A new `bedTex` baked next to `laneTex`: R = depth (bathymetry from the lane SDF, rocks and shore), G = ambient occlusion (rocks, arch, lighthouse, banks), B = bed type (sand or rock).

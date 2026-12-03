@@ -1,5 +1,10 @@
+import { PALETTE, ROLE } from '../palette.js';
+
+const { jade, sky, sand, ink } = PALETTE;
+
 // Course registry. `control` is a closed loop on the XZ plane; layout entries are lap fractions
 // (boostPads: [frac, lat], itemRows: frac, rocks: [frac, lat, radius]).
+// theme.props colours the decor and scenery meshes; theme.grade is the LUT grade spec (see scene/grade.js).
 export const COURSES = [
   {
     id: 'shoals',
@@ -16,12 +21,17 @@ export const COURSES = [
     },
     landmark: 'lighthouse',
     theme: {
-      skyTop: 0x2f7fd6, skyHorizon: 0xcdeefa, fogNear: 220, fogFar: 1150,
-      sunColor: 0xfff1d8, sunIntensity: 2.3, hemiSky: 0xe4f6ff, hemiGround: 0x3d6b45, hemiIntensity: 1.15,
-      waterDeep: 0x0a5a86, waterLane: 0x1fb8c8, waterShallow: 0x8fe8d6, waterFoam: 0xf4fbff,
-      bank: [0xb59c66, 0xf0dca0, 0xe6d096, 0x6fb34a, 0x4c8a38],
-      rock: 0x7d7f86,
+      skyTop: ROLE.skyTop, skyHorizon: ROLE.skyHorizon, fogNear: 220, fogFar: 1150,
+      sunColor: ROLE.sun, sunIntensity: 2.3, hemiSky: ROLE.hemiSky, hemiGround: ROLE.hemiGround, hemiIntensity: 1.15,
+      waterDeep: ROLE.waterDeep, waterLane: ROLE.waterLane, waterShallow: ROLE.waterShallow, waterFoam: ROLE.waterFoam,
+      bank: [ROLE.bankWetSand, ROLE.bankSand, ROLE.bankSandHi, ROLE.bankGrass, ROLE.bankGrassDeep],
+      rock: ROLE.stone,
       decor: 'tropical',
+      props: {
+        trunk: ROLE.trunk, canopy: ROLE.foliage, canopyTop: ROLE.foliageHi, bush: jade[500],
+        stone: ROLE.stone, hill: jade[500], hillRim: ROLE.bankSand,
+      },
+      grade: { lift: [0.02, 0.025, 0.02], gamma: 1, gain: [1, 1, 0.98], saturation: 1.06, huePull: 0.3 },
     },
   },
   {
@@ -40,12 +50,17 @@ export const COURSES = [
     },
     landmark: 'iceArch',
     theme: {
-      skyTop: 0x4a78b8, skyHorizon: 0xdbe8f2, fogNear: 180, fogFar: 1050,
-      sunColor: 0xfff6ea, sunIntensity: 2.0, hemiSky: 0xe8f2ff, hemiGround: 0x5a6a78, hemiIntensity: 1.25,
-      waterDeep: 0x0c3f5a, waterLane: 0x2f9ea6, waterShallow: 0xa6e0dc, waterFoam: 0xf8fdff,
-      bank: [0x4f5a60, 0x7b868c, 0xc9d3d9, 0xf3f7fa, 0xe6eef4],
-      rock: 0xbfe3f2,
+      skyTop: sky[600], skyHorizon: sky[50], fogNear: 180, fogFar: 1050,
+      sunColor: sand[50], sunIntensity: 2.0, hemiSky: sky[50], hemiGround: ink[500], hemiIntensity: 1.25,
+      waterDeep: sky[900], waterLane: sky[500], waterShallow: jade[100], waterFoam: ROLE.waterFoam,
+      bank: [ink[700], ink[500], ink[200], PALETTE.foam, sky[50]],
+      rock: sky[200],
       decor: 'alpine',
+      props: {
+        trunk: sand[900], canopy: jade[800], canopyTop: PALETTE.foam, bush: sky[50],
+        stone: ink[500], hill: ink[500], hillRim: PALETTE.foam, ice: sky[200], floe: sky[50], iceGlow: sky[700],
+      },
+      grade: { lift: [0.01, 0.02, 0.035], gamma: 1.02, gain: [0.98, 1, 1.02], saturation: 0.95, huePull: 0.25 },
     },
   },
 ];

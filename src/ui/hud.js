@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { ITEMS, ITEM_ORDER } from '../items/items.js';
 import { sfx } from '../audio/sfx.js';
+import { ROLE, alpha } from '../palette.js';
 
 const $ = (id) => document.getElementById(id);
 export const ordinal = (n) => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
@@ -110,8 +111,8 @@ export class HUD {
     const frac = 1 - p.abilityCd / cd;
     const ready = p.abilityCd <= 0;
     el.abRing.style.background = ready
-      ? 'conic-gradient(#ffd23f 0deg 360deg)'
-      : `conic-gradient(#4fc3ff 0deg ${frac * 360}deg, rgba(255,255,255,.15) ${frac * 360}deg 360deg)`;
+      ? 'conic-gradient(var(--ui-accent) 0deg 360deg)'
+      : `conic-gradient(var(--sky-300) 0deg ${frac * 360}deg, color-mix(in srgb, var(--ui-text) 15%, transparent) ${frac * 360}deg 360deg)`;
     el.abSlot.classList.toggle('ready', ready);
     el.abName.textContent = ready ? `${p.ch.ability.name} READY` : `${p.ch.ability.name} ${p.abilityCd.toFixed(0)}s`;
 
@@ -119,7 +120,7 @@ export class HUD {
     if (p.drifting) {
       const c = p.driftCharge;
       el.driftFill.style.width = `${Math.min(100, (c / 2.2) * 100)}%`;
-      el.driftFill.style.background = c > 2.2 ? '#ff8a1c' : c > 1.0 ? '#4fc3ff' : '#cfd8dc';
+      el.driftFill.style.background = c > 2.2 ? 'var(--ui-accent)' : c > 1.0 ? 'var(--sky-300)' : 'var(--ui-muted)';
     } else el.driftFill.style.width = '0';
 
     // status effects
@@ -159,15 +160,15 @@ export class HUD {
     const c = this.ctx, W = this.map.width;
     c.clearRect(0, 0, W, W);
     c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(0,20,40,.6)'; c.lineWidth = 11; c.stroke(this.path);
-    c.strokeStyle = '#7fd8ff'; c.lineWidth = 6; c.stroke(this.path);
+    c.strokeStyle = alpha(ROLE.uiShade, 0.6); c.lineWidth = 11; c.stroke(this.path);
+    c.strokeStyle = ROLE.uiInfo; c.lineWidth = 6; c.stroke(this.path);
     const tr = this.game.track;
     const [sx, sy] = this.proj(tr.pos[0].x, tr.pos[0].z);
-    c.fillStyle = '#fff'; c.fillRect(sx - 4, sy - 4, 8, 8);
+    c.fillStyle = ROLE.uiText; c.fillRect(sx - 4, sy - 4, 8, 8);
     for (const e of this.game.items.entities) {
       if (!e.hazard) continue;
       const [x, y] = this.proj(e.pos.x, e.pos.z);
-      c.fillStyle = '#ff4b3a'; c.fillRect(x - 2, y - 2, 4, 4);
+      c.fillStyle = ROLE.uiAccent; c.fillRect(x - 2, y - 2, 4, 4);
     }
     const boats = [...this.game.boats].sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
     for (const b of boats) {
@@ -175,7 +176,7 @@ export class HUD {
       c.beginPath();
       c.arc(x, y, b.isPlayer ? 6.5 : 4.5, 0, Math.PI * 2);
       c.fillStyle = b.ch.colors.ui; c.fill();
-      c.lineWidth = b.isPlayer ? 3 : 1.5; c.strokeStyle = b.isPlayer ? '#fff' : '#0b2540'; c.stroke();
+      c.lineWidth = b.isPlayer ? 3 : 1.5; c.strokeStyle = b.isPlayer ? ROLE.uiText : ROLE.uiShade; c.stroke();
     }
   }
 }

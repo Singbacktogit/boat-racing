@@ -1,17 +1,23 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { LUTPass } from 'three/examples/jsm/postprocessing/LUTPass.js';
+import { buildGradeLut } from './grade.js';
 
 // Where the select screen floats the captain preview, far off every course.
 export const SHOWCASE = new THREE.Vector3(60, 0, -650);
 
 export class World {
   constructor(container) {
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false });
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.setSize(window.innerWidth, window.innerHeight);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
+    r.info.autoReset = false; // one frame is several passes; render() resets the counters
     container.appendChild(r.domElement);
 
     const scene = this.scene = new THREE.Scene();
@@ -60,10 +66,21 @@ export class World {
 
     this._addClouds();
 
+    // Scene into a 4x MSAA half-float target, then ACES + sRGB (OutputPass), then the course grade (LUTPass).
+    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    // RenderPass draws into readBuffer every frame (the two later passes swap twice), so only that target keeps MSAA.
+    this.composer.writeBuffer.samples = 0;
+    this.composer.addPass(new RenderPass(scene, this.camera));
+    this.composer.addPass(new OutputPass());
+    this.lutPass = new LUTPass();
+    this.composer.addPass(this.lutPass);
+    this.composer.setSize(window.innerWidth, window.innerHeight);
+
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       r.setSize(window.innerWidth, window.innerHeight);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
     });
   }
 
@@ -103,6 +120,8 @@ export class World {
     this.hemi.intensity = th.hemiIntensity;
     this.sun.color.set(th.sunColor);
     this.sun.intensity = th.sunIntensity;
+    this.lutPass.lut?.dispose();
+    this.lutPass.lut = buildGradeLut(th.grade);
   }
 
   setShadowTarget(p) {
@@ -114,6 +133,7 @@ export class World {
   render() {
     this.sky.position.copy(this.camera.position);
     this.clouds.position.set(this.camera.position.x * 0.9, 0, this.camera.position.z * 0.9);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset();
+    this.composer.render();
   }
 }
