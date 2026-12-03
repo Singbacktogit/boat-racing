@@ -32,9 +32,9 @@ Phases run one after another, one commit each.
 - [x] Live: title, select, HUD and both courses checked. The colour share is measured on frames (the jade/sky/sand pixel share).
 
 ## P2 Water depth
-- [ ] A new `bedTex` baked next to `laneTex`: R = depth (bathymetry from the lane SDF, rocks and shore), G = ambient occlusion (rocks, arch, lighthouse, banks), B = bed type (sand or rock).
-- [ ] The water shader uses per-channel Beer–Lambert absorption over a lit bed colour. The `uDeep`/`uLane`/`uShallow` mixes are deleted. Translucent shallows, edge fade at the shore, and caustics scaled by depth.
-- [ ] The CPU `waveHeight` parity is unchanged.
+- [x] A new `bedTex` baked next to `laneTex`: R = depth (bathymetry from the lane SDF, rocks and shore), G = ambient occlusion (rocks, arch, lighthouse, banks), B = bed type (sand or rock).
+- [x] The water shader uses per-channel Beer–Lambert absorption over a lit bed colour. The `uDeep`/`uLane`/`uShallow` mixes are deleted. Translucent shallows, edge fade at the shore, and caustics scaled by depth.
+- [x] The CPU `waveHeight` parity is unchanged.
 
 ## P3 Sky and light
 - [ ] A Preetham `Sky` with palette tint replaces the gradient dome. The clouds stay.

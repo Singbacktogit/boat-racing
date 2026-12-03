@@ -31,15 +31,19 @@ void main() {
 const frag = /* glsl */`
 uniform float uTime;
 uniform vec3 uSunDir;
-uniform vec3 uDeep;
-uniform vec3 uLane;
-uniform vec3 uShallow;
+uniform vec3 uSigma;
+uniform vec3 uScatter;
+uniform vec3 uBedSand;
+uniform vec3 uBedRock;
+uniform vec3 uWetSand;
 uniform vec3 uFoam;
 uniform vec3 uSky;
 uniform sampler2D uLaneTex;
 uniform sampler2D uPhaseTex;
+uniform sampler2D uBedTex;
 uniform vec4 uLaneRect;
 uniform float uMaxD;
+uniform float uMaxDepth;
 uniform float uHalfW;
 uniform float uPhaseK;
 varying vec3 vWorld;
@@ -64,6 +68,11 @@ vec3 noised(vec2 p) {
     ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * k + vec2(vb, vc) - va));
 }
 
+// What the surface reflects. P3 replaces the flat sky colour with the environment map.
+vec3 reflection(vec3 n, vec3 v) {
+  return uSky;
+}
+
 void main() {
   vec2 p = vWorld.xz;
   float t = uTime;
@@ -77,14 +86,19 @@ void main() {
   float lat = (L.r * 255.0 - 128.0) / 127.0 * uMaxD;
   float alat = abs(lat);
   float laneM = 1.0 - smoothstep(uHalfW * 0.92, uHalfW * 1.3, alat);
-  float shallow = smoothstep(uHalfW * 0.3, uHalfW * 0.97, alat) * laneM;
+
+  // bed: depth under the moving surface, ambient occlusion, sand (0) or rock (1)
+  vec4 bed = texture2D(uBedTex, luv);
+  float depth = max(bed.r * bed.r * uMaxDepth + vWorld.y * 0.5, 0.0);
+  float ao = bed.g;
+  float shallow = 1.0 - smoothstep(0.3, 1.6, depth);
 
   vec3 n1 = noised(p * 0.07 + vec2(t * 0.05, t * 0.03));
   vec3 n2 = noised(p * 0.23 + vec2(-t * 0.13, t * 0.09) + 17.0);
   vec3 n3 = noised(p * 0.71 + vec2(t * 0.31, -t * 0.22) + 43.0);
   vec2 g = n1.yz * 0.035 + n2.yz * 0.045 * (0.4 + 0.6 * near) + n3.yz * 0.05 * near;
 
-  float caus = 0.0, streak = 0.0, foam = 0.0;
+  float streak = 0.0, lap = 0.0;
   if (laneM > 0.0) {
     vec2 tng = (L.gb * 255.0 - 128.0) / 127.0;
     vec2 side = vec2(-tng.y, tng.x) * sign(lat);
@@ -106,34 +120,49 @@ void main() {
     float line = 1.0 - smoothstep(0.08, 0.42, abs(fract(lw / 3.2) - 0.5) * 3.2);
     streak = line * dash * step(0.35, hs) * laneM * near * (0.6 + 0.6 * n2.x);
 
-    // caustic web on the lane floor
+    // lines lapping towards the shore across the shallows
+    float shore = uHalfW - 0.4 - alat;
+    lap = smoothstep(0.55, 0.95, sin(shore * 2.2 + t * 2.6 + n2.x * 3.0)) * (1.0 - smoothstep(0.5, 5.5, shore)) * shallow * near;
+  }
+
+  // caustic web and sand ripples on the bed; caustics lose focus with depth
+  float causK = exp(-0.4 * depth) * near, caus = 0.0, ripple = 0.0;
+  if (causK > 0.01) {
     vec2 cq = p * 0.16;
     float c1 = noised(cq + vec2(t * 0.12, t * 0.05)).x;
     float c2 = noised(cq * 1.37 + vec2(-t * 0.08, t * 0.11) + 5.2).x;
-    caus = (pow(1.0 - abs(c1), 10.0) + pow(1.0 - abs(c2), 10.0)) * laneM * near;
-
-    // foam where the lane meets the banks, plus lines lapping towards the shore
-    float nf = noised(p * 0.45 + vec2(t * 0.2, -t * 0.15) + 91.0).x;
-    float shore = uHalfW - 0.4 - alat;
-    float edgeFoam = 1.0 - smoothstep(0.0, 1.8, shore + nf * 1.3);
-    float lap = smoothstep(0.55, 0.95, sin(shore * 2.2 + t * 2.6 + nf * 3.0)) * (1.0 - smoothstep(0.5, 5.5, shore));
-    foam = max(edgeFoam, lap * (0.75 + 0.55 * nf) * near);
+    caus = (pow(1.0 - abs(c1), 10.0) + pow(1.0 - abs(c2), 10.0)) * causK;
+    ripple = noised(p * vec2(0.9, 0.35)).x;
   }
 
   vec3 n = normalize(vNrm + vec3(-g.x, 0.0, -g.y));
-  vec3 base = mix(uDeep, uLane, laneM);
-  base = mix(base, uShallow, shallow * 0.6);
-  base *= 0.88 + 0.24 * clamp(vWorld.y * 1.1 + 0.45, 0.0, 1.0);
-  vec3 col = base * (0.62 + 0.45 * max(dot(n, uSunDir), 0.0));
-  col += uShallow * caus * (0.16 + 0.24 * shallow);
+  float lit = 0.62 + 0.45 * max(dot(n, uSunDir), 0.0);
+
+  // Beer–Lambert: sunlight goes down to the bed and back up the refracted view ray, so the path is
+  // depth * (1 + 1 / cos(refracted angle)), from 2x the depth looking straight down to about 2.5x at grazing angles.
+  float cosI = clamp(v.y, 0.02, 1.0);
+  float cosT = sqrt(1.0 - (1.0 - cosI * cosI) / 1.769);
+  vec3 trans = exp(-uSigma * depth * (1.0 + 1.0 / cosT));
+  float edge = 1.0 - smoothstep(0.02, 0.3, depth);
+  vec3 bedCol = mix(uBedSand, uBedRock, bed.b) * (0.94 + 0.1 * ripple) * (0.5 + 0.5 * ao);
+  vec3 wet = mix(uWetSand, uBedRock, bed.b);
+  bedCol = mix(bedCol, wet, edge) + vec3(1.0, 0.96, 0.85) * caus * 0.5;
+  vec3 scatter = uScatter * (0.88 + 0.24 * clamp(vWorld.y * 1.1 + 0.45, 0.0, 1.0));
+  vec3 col = (bedCol * trans + scatter * (1.0 - trans)) * lit;
 
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-  col = mix(col, uSky, min(fres, 0.85));
+  col = mix(col, reflection(n, v), min(fres, 0.85) * (1.0 - edge));
   float nh = max(dot(n, normalize(uSunDir + v)), 0.0);
   col += vec3(1.0, 0.95, 0.85) * (pow(nh, 300.0) * 3.0 + pow(nh, 60.0) * 0.22);
+  col *= 0.55 + 0.45 * ao;
 
-  float crest = smoothstep(0.34, 0.56, vWorld.y) * smoothstep(-0.05, 0.45, n2.x + 0.6 * n3.x);
+  // whitecaps out in deep water, foam where the water thins to nothing at the shore and around rocks
+  float crest = smoothstep(0.34, 0.56, vWorld.y) * smoothstep(-0.05, 0.45, n2.x + 0.6 * n3.x) * smoothstep(1.5, 6.0, depth);
+  float shoreFoam = (1.0 - smoothstep(0.05, 0.3, depth + n2.x * 0.2)) * (1.0 - edge);
+  float foam = max(shoreFoam, lap * (0.75 + 0.55 * n1.x));
   col = mix(col, uFoam, clamp(max(crest * 0.6, foam) + streak * 0.55, 0.0, 1.0));
+  // the last few centimetres take the bank's wet-sand colour, so the water meets the bank mesh without a seam
+  col = mix(col, wet * lit * (0.55 + 0.45 * ao), edge);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -150,15 +179,19 @@ export class Water {
         {
           uTime: { value: 0 },
           uSunDir: { value: sunDir.clone() },
-          uDeep: { value: new THREE.Color() },
-          uLane: { value: new THREE.Color() },
-          uShallow: { value: new THREE.Color() },
+          uSigma: { value: new THREE.Vector3() },
+          uScatter: { value: new THREE.Color() },
+          uBedSand: { value: new THREE.Color() },
+          uBedRock: { value: new THREE.Color() },
+          uWetSand: { value: new THREE.Color() },
           uFoam: { value: new THREE.Color() },
           uSky: { value: new THREE.Color() },
           uLaneTex: { value: null },
           uPhaseTex: { value: null },
+          uBedTex: { value: null },
           uLaneRect: { value: new THREE.Vector4() },
           uMaxD: { value: 1 },
+          uMaxDepth: { value: 1 },
           uHalfW: { value: 1 },
           uPhaseK: { value: 1 },
         },
@@ -181,9 +214,14 @@ export class Water {
     u.uMaxD.value = track.laneMaxD;
     u.uHalfW.value = track.halfWidth;
     u.uPhaseK.value = track.phaseK;
-    u.uDeep.value.set(th.waterDeep);
-    u.uLane.value.set(th.waterLane);
-    u.uShallow.value.set(th.waterShallow);
+    u.uBedTex.value = track.bedTex;
+    u.uMaxDepth.value = th.water.maxDepth;
+    u.uSigma.value.fromArray(th.water.sigma);
+    u.uScatter.value.set(th.water.scatter);
+    u.uBedSand.value.set(th.water.bed[0]);
+    u.uBedRock.value.set(th.water.bed[1]);
+    // the bank's colour where it crosses the waterline (70% of the way from its first to its second ring)
+    u.uWetSand.value.set(th.bank[0]).lerp(new THREE.Color(th.bank[1]), 0.7);
     u.uFoam.value.set(th.waterFoam);
     u.uSky.value.set(th.skyHorizon);
   }

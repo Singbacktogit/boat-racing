@@ -14,6 +14,27 @@ function rng(seed) {
   };
 }
 
+// Smooth value noise in about [-1, 1], two octaves (14 m and 5 m), for the bed.
+function vnoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const h = (a, b) => {
+    let n = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const a = h(ix, iz) + (h(ix + 1, iz) - h(ix, iz)) * ux, b = h(ix, iz + 1) + (h(ix + 1, iz + 1) - h(ix, iz + 1)) * ux;
+  return (a + (b - a) * uz) * 2 - 1;
+}
+const fbm = (x, z) => 0.65 * vnoise(x / 14, z / 14) + 0.35 * vnoise(x / 5 + 31, z / 5 + 17);
+
+function dataTex(data, w, h) {
+  const t = new THREE.DataTexture(data, w, h);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -54,6 +75,7 @@ export class Track {
     this._buildGrid();
     this.rand = rng(1337);
     this.obstacles = [];
+    this.shade = []; // {x, z, r, k}: things that occlude the water around them, for the bed map's AO
     this.boostPads = [];
     this.itemSpots = [];
     this.floaters = [];
@@ -76,7 +98,7 @@ export class Track {
 
   dispose() {
     this.scene.remove(this.group);
-    const res = new Set([this.laneTex, this.phaseTex]);
+    const res = new Set([this.laneTex, this.phaseTex, this.bedTex]);
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry) res.add(o.geometry);
@@ -355,6 +377,7 @@ export class Track {
       lh.add(lamp, cap);
       lh.position.set(lq.x, 1.5, lq.z);
       this.add(lh);
+      this.shade.push({ x: lq.x, z: lq.z, r: 3, k: 0.6 });
       return;
     }
     // ice arch spanning the lane, with crystal spires at its feet
@@ -378,6 +401,18 @@ export class Track {
     arch.position.set(p.x, 0, p.z);
     arch.rotation.y = this.headingAt(i);
     this.add(arch);
+    // Shade under the ring, strongest at its feet: every 10 degrees of the half ring, plus each spire.
+    arch.updateMatrixWorld(true);
+    const v = new THREE.Vector3(), R = hw + 6;
+    for (let a = 0; a <= 18; a++) {
+      const y = Math.sin((a / 18) * Math.PI) * R * 1.15;
+      arch.localToWorld(v.set(Math.cos((a / 18) * Math.PI) * R, 0, 0));
+      this.shade.push({ x: v.x, z: v.z, r: 2.6 + y * 0.2, k: 0.55 * Math.exp(-y / 7) });
+    }
+    for (const m of arch.children.slice(1)) {
+      m.getWorldPosition(v);
+      this.shade.push({ x: v.x, z: v.z, r: m.scale.x, k: 0.5 });
+    }
   }
 
   _buildRamp() {
@@ -463,6 +498,7 @@ export class Track {
       rock.castShadow = true;
       this.add(rock);
       this.obstacles.push({ x: p.x, z: p.z, r });
+      this.shade.push({ x: p.x, z: p.z, r, k: 0.45 });
     }
   }
 
@@ -559,19 +595,12 @@ export class Track {
     }
   }
 
-  // Top-down lane map for the water shader, 0.8 units per texel over the course bounds.
-  // laneTex: R = signed lateral offset / laneMaxD, GB = lane tangent. phaseTex: RG = cos/sin of the distance along the lap.
-  _buildLaneMap() {
-    const t0 = performance.now();
-    const maxD = this.laneMaxD = this.halfWidth * 2.2, texel = 0.8, b = this.bounds, m = maxD + 8;
-    const minX = b.min.x - m, minZ = b.min.z - m;
-    const W = Math.ceil((b.max.x - b.min.x + 2 * m) / texel), H = Math.ceil((b.max.z - b.min.z + 2 * m) / texel);
-    this.laneRect = new THREE.Vector4(minX, minZ, 1 / (W * texel), 1 / (H * texel));
-    const periods = Math.max(1, Math.round(this.length / 16));
-    this.phaseK = (2 * Math.PI * periods) / this.length;
+  // Squared distance from each texel of the lane-map grid to the centre line, out to maxD, using chords
+  // `step` samples long. Also the lap position (sample index) and the signed lateral offset of the closest point.
+  _distField({ W, H, minX, minZ, texel }, step, maxD) {
     const best = new Float32Array(W * H).fill(maxD * maxD);
     const at = new Float32Array(W * H).fill(-1), lat = new Float32Array(W * H);
-    const N = this.N, step = 3, r = Math.ceil(maxD / texel);
+    const N = this.N, r = Math.ceil(maxD / texel);
     for (let i = 0; i < N; i += step) {
       const a = this.pos[i], c = this.pos[(i + step) % N];
       const ex = c.x - a.x, ez = c.z - a.z, el2 = ex * ex + ez * ez;
@@ -591,6 +620,22 @@ export class Track {
         }
       }
     }
+    return { best, at, lat };
+  }
+
+  // Top-down maps for the water shader, 0.8 units per texel over the course bounds plus the bed's open-sea slope.
+  // laneTex: R = signed lateral offset / laneMaxD, GB = lane tangent. phaseTex: RG = cos/sin of the distance along the lap.
+  // bedTex: see _buildBedMap.
+  _buildLaneMap() {
+    const t0 = performance.now();
+    const maxD = this.laneMaxD = this.halfWidth * 2.2, texel = 0.8, b = this.bounds, m = this.halfWidth + 76;
+    const minX = b.min.x - m, minZ = b.min.z - m;
+    const W = Math.ceil((b.max.x - b.min.x + 2 * m) / texel), H = Math.ceil((b.max.z - b.min.z + 2 * m) / texel);
+    const grid = { W, H, minX, minZ, texel };
+    this.laneRect = new THREE.Vector4(minX, minZ, 1 / (W * texel), 1 / (H * texel));
+    const periods = Math.max(1, Math.round(this.length / 16));
+    this.phaseK = (2 * Math.PI * periods) / this.length;
+    const N = this.N, { best, at, lat } = this._distField(grid, 3, maxD);
     const L = new Uint8Array(W * H * 4), P = new Uint8Array(W * H * 4);
     const enc = (v) => Math.round(128 + 127 * Math.max(-1, Math.min(1, v)));
     const w = (2 * Math.PI * periods) / N;
@@ -604,14 +649,84 @@ export class Track {
       L[o4 + 1] = enc(tx / tl); L[o4 + 2] = enc(tz / tl);
       P[o4] = enc(Math.cos(at[o] * w)); P[o4 + 1] = enc(Math.sin(at[o] * w));
     }
-    const tex = (data) => {
-      const t = new THREE.DataTexture(data, W, H);
-      t.magFilter = t.minFilter = THREE.LinearFilter;
-      t.needsUpdate = true;
-      return t;
-    };
-    this.laneTex = tex(L);
-    this.phaseTex = tex(P);
+    this.laneTex = dataTex(L, W, H);
+    this.phaseTex = dataTex(P, W, H);
+    this.bedTex = dataTex(this._buildBedMap(grid, best, at), W, H);
     this.laneMapMs = performance.now() - t0;
+  }
+
+  // Water bed on the lane-map grid. R = sqrt(depth / maxDepth) (the root keeps steps in the shallows
+  // under 3 cm), G = ambient occlusion (1 = open), B = bed type (0 sand, 1 rock).
+  // The depth profile follows the bank mesh: the bank crosses the waterline at hw - 0.3 on the lane side and
+  // near hw + 41 on the outer side, where it drops to its toe 2.5 m down at hw + 46. Past the toe the sea floor
+  // falls to maxDepth within 28 m, so texels at the rect edge (and the clamped sea beyond) are all deep.
+  _buildBedMap(grid, laneBest, laneAt) {
+    const { W, H, minX, minZ, texel } = grid, hw = this.halfWidth, { maxDepth, laneDepth } = this.theme.water;
+    const shore = hw - 0.3, outShore = hw + 41, toe = hw + 46, sea = toe + 28;
+    // Past the lane map only the outer shore needs the distance, so it comes from a 4x coarser grid, bilinearly.
+    const CW = Math.ceil(W / 4) + 1, CH = Math.ceil(H / 4) + 1;
+    const coarse = this._distField({ W: CW, H: CH, minX, minZ, texel: texel * 4 }, 6, sea).best.map(Math.sqrt);
+    const farAt = (px, pz) => {
+      const fx = Math.max(0, (px + 0.5) / 4 - 0.5), fz = Math.max(0, (pz + 0.5) / 4 - 0.5);
+      const ix = Math.floor(fx), iz = Math.floor(fz), ux = fx - ix, uz = fz - iz, o = iz * CW + ix;
+      const a = coarse[o] + (coarse[o + 1] - coarse[o]) * ux, b = coarse[o + CW] + (coarse[o + CW + 1] - coarse[o + CW]) * ux;
+      return a + (b - a) * uz;
+    };
+    const depth = new Float32Array(W * H), ao = new Float32Array(W * H).fill(1), rock = new Float32Array(W * H);
+    const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const cx = (px) => minX + (px + 0.5) * texel, cz = (pz) => minZ + (pz + 0.5) * texel;
+    for (let pz = 0, o = 0; pz < H; pz++) {
+      const z = cz(pz);
+      for (let px = 0; px < W; px++, o++) {
+        const d = laneAt[o] >= 0 ? Math.sqrt(laneBest[o]) : farAt(px, pz);
+        let h;
+        if (d < shore) {
+          const u = Math.min(1, (shore - d) / (shore * 0.8));
+          h = laneDepth * u * u * (3 - 2 * u);
+          ao[o] = 1 - 0.3 * (1 - sstep(0, 3.5, shore - d));
+        } else if (d < outShore) {
+          h = 0;
+        } else {
+          h = 2.5 * Math.min(1, (d - outShore) / (toe - outShore)) + (maxDepth - 2.5) * sstep(toe, sea, d);
+          ao[o] = 1 - 0.3 * (1 - sstep(0, 3.5, d - outShore));
+        }
+        if (h > 0 && h < maxDepth) h *= 1 + 0.22 * fbm(cx(px), z);
+        depth[o] = h;
+      }
+    }
+    // Visit the texels within `rad` of (x, z) with their distance.
+    const around = (x, z, rad, f) => {
+      const x0 = Math.max(0, Math.floor((x - rad - minX) / texel)), x1 = Math.min(W - 1, Math.ceil((x + rad - minX) / texel));
+      const z0 = Math.max(0, Math.floor((z - rad - minZ) / texel)), z1 = Math.min(H - 1, Math.ceil((z + rad - minZ) / texel));
+      for (let pz = z0; pz <= z1; pz++) for (let px = x0; px <= x1; px++) {
+        const dr = Math.hypot(cx(px) - x, cz(pz) - z);
+        if (dr < rad) f(pz * W + px, dr, cx(px), cz(pz));
+      }
+    };
+    // pits in the lane bed, faded out towards the shore
+    const R = this.rand;
+    for (let k = Math.round(this.length / 110); k > 0; k--) {
+      const p = this.pointAt(Math.floor(R() * this.N), (R() - 0.5) * 1.2 * hw), rad = 3 + R() * 4, amp = 1.2 + R() * 1.8;
+      around(p.x, p.z, rad * 2.2, (o, dr) => { depth[o] += amp * Math.exp(-((dr / rad) ** 2)) * Math.min(1, depth[o] / 1.5); });
+    }
+    // shoals and rock bed around the rocks
+    for (const { x, z, r } of this.obstacles) {
+      around(x, z, r * 3.2, (o, dr, px, pz) => {
+        const s = sstep(r * 0.9, r * 3.2, dr);
+        depth[o] = Math.min(depth[o], 0.12 + (depth[o] - 0.12) * s);
+        rock[o] = Math.max(rock[o], 1 - sstep(r * 1.2, r * 2.6, dr + fbm(px * 1.7, pz * 1.7) * r * 0.5));
+      });
+    }
+    for (const { x, z, r, k } of this.shade) {
+      around(x, z, r * 2.4, (o, dr) => { ao[o] *= 1 - k * (1 - sstep(r * 0.8, r * 2.4, dr)); });
+    }
+    const B = new Uint8Array(W * H * 4), u8 = (v) => Math.round(255 * Math.max(0, Math.min(1, v)));
+    for (let o = 0; o < W * H; o++) {
+      B[o * 4] = u8(Math.sqrt(depth[o] / maxDepth));
+      B[o * 4 + 1] = u8(ao[o]);
+      B[o * 4 + 2] = u8(rock[o]);
+      B[o * 4 + 3] = 255;
+    }
+    return B;
   }
 }

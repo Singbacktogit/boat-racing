@@ -5,6 +5,9 @@ const { jade, sky, sand, ink } = PALETTE;
 // Course registry. `control` is a closed loop on the XZ plane; layout entries are lap fractions
 // (boostPads: [frac, lat], itemRows: frac, rocks: [frac, lat, radius]).
 // theme.props colours the decor and scenery meshes; theme.grade is the LUT grade spec (see scene/grade.js).
+// theme.water: sigma is the Beer–Lambert absorption per metre (r, g, b), scatter the colour of deep water,
+// maxDepth and laneDepth the open-sea and lane-centre depths in metres, bed the [sand, rock] colours of the bed
+// (rock matches the rock meshes, so the waterline around a rock has no seam).
 export const COURSES = [
   {
     id: 'shoals',
@@ -23,7 +26,11 @@ export const COURSES = [
     theme: {
       skyTop: ROLE.skyTop, skyHorizon: ROLE.skyHorizon, fogNear: 220, fogFar: 1150,
       sunColor: ROLE.sun, sunIntensity: 2.3, hemiSky: ROLE.hemiSky, hemiGround: ROLE.hemiGround, hemiIntensity: 1.15,
-      waterDeep: ROLE.waterDeep, waterLane: ROLE.waterLane, waterShallow: ROLE.waterShallow, waterFoam: ROLE.waterFoam,
+      water: {
+        sigma: [0.5, 0.13, 0.085], scatter: ROLE.waterScatter, maxDepth: 14, laneDepth: 5, bed: [ROLE.bedSand, ROLE.stone],
+      },
+      waterFoam: ROLE.waterFoam,
+      mapLine: ROLE.mapLine,
       bank: [ROLE.bankWetSand, ROLE.bankSand, ROLE.bankSandHi, ROLE.bankGrass, ROLE.bankGrassDeep],
       rock: ROLE.stone,
       decor: 'tropical',
@@ -52,7 +59,9 @@ export const COURSES = [
     theme: {
       skyTop: sky[600], skyHorizon: sky[50], fogNear: 180, fogFar: 1050,
       sunColor: sand[50], sunIntensity: 2.0, hemiSky: sky[50], hemiGround: ink[500], hemiIntensity: 1.25,
-      waterDeep: sky[900], waterLane: sky[500], waterShallow: jade[100], waterFoam: ROLE.waterFoam,
+      water: { sigma: [0.35, 0.11, 0.08], scatter: sky[800], maxDepth: 40, laneDepth: 10, bed: [jade[100], sky[200]] },
+      waterFoam: ROLE.waterFoam,
+      mapLine: sky[500],
       bank: [ink[700], ink[500], ink[200], PALETTE.foam, sky[50]],
       rock: sky[200],
       decor: 'alpine',

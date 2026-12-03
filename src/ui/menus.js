@@ -72,7 +72,7 @@ export class Menus {
     g.clearRect(0, 0, W, H);
     g.lineJoin = 'round';
     g.strokeStyle = alpha(ROLE.uiShade, 0.7); g.lineWidth = 9; g.stroke(path);
-    g.strokeStyle = course.theme.waterLane; g.lineWidth = 5; g.stroke(path);
+    g.strokeStyle = course.theme.mapLine; g.lineWidth = 5; g.stroke(path);
     const [sx, sy] = proj(tr.pos[0]);
     g.fillStyle = ROLE.uiText; g.fillRect(sx - 4, sy - 4, 8, 8);
   }

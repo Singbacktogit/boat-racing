@@ -8,7 +8,7 @@ The captain select screen has a course picker (`#course-picker`, top right). It 
 - `course-picker-click`: the `Previous course` / `Next course` buttons (`#course-prev`, `#course-next`) do the same and give focus back, so a later Enter starts the race.
 - `course-race`: `Race!`, Enter, double-clicking a card, `Restart race`, and `Race again` all race on the selected course (`game.course.id`).
 - `course-cleanup`: switching disposes the old course. `game.scene.children.length` is the same before and after a round trip, and GPU geometry and texture counts stay flat across repeated switches.
-- `course-water`: the lane is brighter turquoise than the open sea, with foam where it meets the banks, dashed streaks and ripples that flow along the lane, and a caustic pattern.
+- `course-water`: the water shelves from the bed showing through in the shallows to deep scatter colour in the lane centre and the open sea (Beer–Lambert over `bedTex`), fades into the bank colour at the waterline, has foam at the shore and around rocks, dashed streaks and ripples that flow along the lane, and caustics that fade with depth.
 
 ## How to get to it (user POV)
 
@@ -29,7 +29,7 @@ Preconditions:
 
 ## Gotchas
 
-- A course switch rebuilds the whole track (lane map ≈ 95 ms, about 230 ms from key to switch). A `tide.snap` taken in the same tick as the switch can still show the previous camera, so wait one frame first.
+- A course switch rebuilds the whole track (the lane and bed maps take ≈ 170 ms since P2, up from ≈ 95 ms). A `tide.snap` taken in the same tick as the switch can still show the previous camera, so wait one frame first.
 - The canvas PNG shows no DOM. The picker is only visible in a composite screenshot.
 - The player still beaches on the right bank of Sunny Shoals if nothing steers after GO (see race-start). Racing frames of a beached boat show only the shallow lane edge.
 - With two courses, every ↑/↓/W/S press flips the course. Auto-repeat keydowns (`e.repeat`) are ignored since 2026-12-01: three repeat events after a tap left `Glacier Fjord` selected, and Enter raced `fjord`. This is the likely cause of an earlier one-off wrong-course start. Still check `game.course.id` right after Enter.
