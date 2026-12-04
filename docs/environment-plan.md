@@ -47,7 +47,8 @@ Phases run one after another, one commit each.
 - [x] Measured against `5362429` with the buffer pinned to 1280x1282. Frame time shows no regression: P4 runs at 1.43–1.63 ms/frame against 1.53–2.25 on main, and the spread is wider than any change. Draw calls are unchanged within the rival line-up spread, because each atlas frame keeps its own material. GPU textures fall from 15 to 13. Texture memory rises by about 4.5 MB, because one 1024² page also holds the item icons and the P5 flipbooks. The atlas builds in 63–142 ms at load.
 
 ## P5 Particles
-- [ ] Flipbooks for spray, splash, foam and sparkle. A per-particle frame attribute is sampled from the atlas inside the single `Points` draw.
+- [x] Flipbooks for spray, splash, foam and sparkle. A per-particle frame attribute is sampled from the atlas inside the single `Points` draw. Built in `src/fx/particles.js`: one `aParams` attribute (size, alpha, frame, rotation) indexes a `uRects` uniform array of 31 frame rects on atlas page 0. `PRESETS` names each look (flipbook, size, life, gravity, spin, palette colour, burst spread) and `emit(name, …)` / `burst(name, …)` replace the old 10-argument emit. The plain soft dot is a 1-frame `dot` flipbook, and smoke and ink use a new `puff` flipbook.
+- [x] Measured against `616c4d7` with the buffer and point scale pinned: the particle draw stays 1 call, the whole frame is unchanged within spread (1.33–1.39 ms before, 1.31–1.45 after), the isolated particle pass falls from 0.56–0.58 to 0.49–0.50 ms, and `particles.update` costs 11–15% more per particle (0.076 to 0.084 ms at 6000). Numbers are in `verify-artifacts/env-p5/results.json`.
 
 ## P6 Trees
 - [ ] Detailed near trees (palms, pines) with alpha-tested leaf cards and vertex wind bending.

@@ -75,10 +75,7 @@ export class ItemBoxes {
         const dx = boat.pos.x - b.pos.x, dz = boat.pos.z - b.pos.z;
         if (dx * dx + dz * dz < 3.3 * 3.3 && boat.y < 4.5) {
           b.active = false; b.timer = 3; b.grp.visible = false;
-          for (let k = 0; k < 14; k++) {
-            const c = new THREE.Color().setHSL(Math.random(), 0.9, 0.6);
-            P.emit(b.pos.x, b.grp.position.y, b.pos.z, (Math.random() - 0.5) * 12, Math.random() * 8, (Math.random() - 0.5) * 12, c, 1.0, 0.6, 10);
-          }
+          P.burst('confetti', b.pos.x, b.grp.position.y, b.pos.z);
           boat.onItemBox();
           break;
         }

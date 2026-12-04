@@ -6,11 +6,6 @@ import { CONFIG, statToMaxSpeed, statToAccel, statToTurn, statToMass, clamp } fr
 import { sfx } from '../audio/sfx.js';
 
 const _f = new THREE.Vector3(), _r = new THREE.Vector3();
-const COL = {
-  wake: new THREE.Color(0xffffff), blue: new THREE.Color(0x4fc3ff), orange: new THREE.Color(0xff8a1c),
-  flame: new THREE.Color(0xffb020), ink: new THREE.Color(0x15102a), gold: new THREE.Color(0xffd700),
-  smoke: new THREE.Color(0x777777), pink: new THREE.Color(0xff8ad0), wind: new THREE.Color(0xc8f4ff),
-};
 const TIMERS = ['boost', 'spin', 'slow', 'ink', 'shield', 'immune', 'gold', 'ram', 'overPenalty', 'ice', 'tailwind', 'abilityCd'];
 
 // The side (-1 left, +1 right) of the nearest rival behind b within range, or 0 if none.
@@ -121,16 +116,14 @@ export class Boat {
     this.spin = this.spinDur = 1.3;
     this.drifting = false;
     this.vel.multiplyScalar(0.3);
-    const P = this.game.particles;
-    for (let k = 0; k < 18; k++) P.emit(this.pos.x, this.y + 0.5, this.pos.z, (Math.random() - 0.5) * 10, 4 + Math.random() * 6, (Math.random() - 0.5) * 10, COL.wake, 1.6, 0.9, 18);
+    this.game.particles.burst('spray', this.pos.x, this.y + 0.5, this.pos.z, 18);
     if (this.isPlayer) { sfx.hit(); this.game.shake = 0.6; }
     return true;
   }
   popShield() {
     this.shield = 0;
     if (this.isPlayer) sfx.pop();
-    const P = this.game.particles;
-    for (let k = 0; k < 20; k++) P.emit(this.pos.x, this.y + 1, this.pos.z, (Math.random() - 0.5) * 12, Math.random() * 8, (Math.random() - 0.5) * 12, COL.blue, 1.0, 0.6, 6);
+    this.game.particles.burst('bubbles', this.pos.x, this.y + 1, this.pos.z);
   }
   applySlow(t) {
     if (this.immune > 0 || this.finished) return false;
@@ -167,7 +160,7 @@ export class Boat {
       case 'ram': this.ram = 3; this.addBoost(0.3); break;
       case 'heal':
         this.spin = 0; this.slow = 0; this.ink = 0; this.immune = 2.5;
-        for (let k = 0; k < 24; k++) P.emit(this.pos.x, this.y + 1, this.pos.z, (Math.random() - 0.5) * 8, 3 + Math.random() * 5, (Math.random() - 0.5) * 8, COL.pink, 1.2, 1.0, 2);
+        P.burst('heal', this.pos.x, this.y + 1, this.pos.z);
         break;
       case 'dash': {
         const f = this.forward;
@@ -294,7 +287,7 @@ export class Boat {
         this.vel.x -= n.x * sg * vn * 1.5; this.vel.z -= n.z * sg * vn * 1.5;
         this.vel.multiplyScalar(0.9);
         if (vn > 10) {
-          for (let k = 0; k < 8; k++) g.particles.emit(this.pos.x + n.x * sg * 1.5, 0.5, this.pos.z + n.z * sg * 1.5, (Math.random() - 0.5) * 6, 4 + Math.random() * 4, (Math.random() - 0.5) * 6, COL.wake, 1.4, 0.7, 16);
+          g.particles.burst('foam', this.pos.x + n.x * sg * 1.5, 0.5, this.pos.z + n.z * sg * 1.5);
           if (this.isPlayer) { sfx.bump(); g.shake = Math.max(g.shake, 0.25); }
         }
       }
@@ -327,7 +320,10 @@ export class Boat {
       if (this.y <= ground) {
         this.y = ground; this.airborne = false;
         if (this.vy < -10) {
-          for (let k = 0; k < 16; k++) g.particles.emit(this.pos.x, 0.4, this.pos.z, (Math.random() - 0.5) * 9, 3 + Math.random() * 5, (Math.random() - 0.5) * 9, COL.wake, 1.8, 0.8, 16);
+          g.particles.burst('spray', this.pos.x, 0.4, this.pos.z);
+          // crowns at both stern corners and the stern, where the hull doesn't hide them
+          const fx = Math.sin(this.heading), fz = Math.cos(this.heading), sx = this.pos.x - fx * this.L * 0.4, sz = this.pos.z - fz * this.L * 0.4;
+          for (const s of [-1, 0, 1]) g.particles.burst('splash', sx - fz * s * this.W * 0.6, 1, sz + fx * s * this.W * 0.6);
           if (this.isPlayer) sfx.splash();
         }
         this.vy = 0;
@@ -355,24 +351,24 @@ export class Boat {
     const sx = this.pos.x - _f.x * this.L * 0.45, sz = this.pos.z - _f.z * this.L * 0.45;
     if (!this.airborne && Math.abs(fs) > 6) {
       for (const s of [-1, 1]) {
-        P.emit(sx + _r.x * s * this.W * 0.4, this.y + 0.2, sz + _r.z * s * this.W * 0.4,
-          -_f.x * 2 + _r.x * s * 3, 1.5, -_f.z * 2 + _r.z * s * 3, COL.wake, 1.1 + Math.abs(fs) * 0.01, 0.9, 3);
+        P.emit('wake', sx + _r.x * s * this.W * 0.4, this.y + 0.2, sz + _r.z * s * this.W * 0.4,
+          -_f.x * 2 + _r.x * s * 3, 1.5, -_f.z * 2 + _r.z * s * 3, 1 + Math.abs(fs) * 0.009);
       }
     }
     if (this.boost > 0 || this.overdrive > 0) {
-      P.emit(sx, this.y + 0.5, sz, -_f.x * 10 + (Math.random() - 0.5) * 2, 1 + Math.random(), -_f.z * 10 + (Math.random() - 0.5) * 2, this.overdrive > 0 ? COL.orange : COL.flame, 1.2, 0.3, 0);
+      P.emit(this.overdrive > 0 ? 'overdrive' : 'boost', sx, this.y + 0.5, sz, -_f.x * 10 + (Math.random() - 0.5) * 2, 1 + Math.random(), -_f.z * 10 + (Math.random() - 0.5) * 2);
     }
     if (this.drifting && this.driftCharge > 1.0) {
-      const c = this.driftCharge > 2.2 ? COL.orange : COL.blue;
-      for (const s of [-1, 1]) P.emit(sx + _r.x * s * this.W * 0.55, this.y + 0.3, sz + _r.z * s * this.W * 0.55, (Math.random() - 0.5) * 4, 3 + Math.random() * 3, (Math.random() - 0.5) * 4, c, 0.7, 0.35, 12);
+      const kind = this.driftCharge > 2.2 ? 'driftHot' : 'drift';
+      for (const s of [-1, 1]) P.burst(kind, sx + _r.x * s * this.W * 0.55, this.y + 0.3, sz + _r.z * s * this.W * 0.55);
     }
-    if (this.ink > 0 && Math.random() < 0.4) P.emit(this.pos.x, this.y + 2.6, this.pos.z, (Math.random() - 0.5) * 2, 0.5, (Math.random() - 0.5) * 2, COL.ink, 1.8, 0.8, -1);
-    if (this.gold > 0 || this.immune > 0) P.emit(this.pos.x + (Math.random() - 0.5) * 3, this.y + Math.random() * 2, this.pos.z + (Math.random() - 0.5) * 3, 0, 2, 0, this.gold > 0 ? COL.gold : COL.pink, 0.8, 0.5, 0);
-    if (this.tailwind > 0 && Math.random() < 0.6) P.emit(this.pos.x + (Math.random() - 0.5) * 4, this.y + 1 + Math.random() * 2, this.pos.z + (Math.random() - 0.5) * 4, -_f.x * 20, 0, -_f.z * 20, COL.wind, 0.6, 0.4, 0);
+    if (this.ink > 0 && Math.random() < 0.4) P.emit('ink', this.pos.x, this.y + 2.6, this.pos.z, (Math.random() - 0.5) * 2, 0.5, (Math.random() - 0.5) * 2);
+    if (this.gold > 0 || this.immune > 0) P.emit(this.gold > 0 ? 'gold' : 'immune', this.pos.x + (Math.random() - 0.5) * 3, this.y + Math.random() * 2, this.pos.z + (Math.random() - 0.5) * 3, 0, 2, 0);
+    if (this.tailwind > 0 && Math.random() < 0.6) P.emit('wind', this.pos.x + (Math.random() - 0.5) * 4, this.y + 1 + Math.random() * 2, this.pos.z + (Math.random() - 0.5) * 4, -_f.x * 20, 0, -_f.z * 20);
     const sm = this.model.userData.smoke;
     if (sm && Math.random() < 0.3) {
       const wx = this.pos.x - _f.x * this.L * 0.24, wz = this.pos.z - _f.z * this.L * 0.24;
-      P.emit(wx, this.y + sm.y, wz, -_f.x * 3, 3, -_f.z * 3, COL.smoke, 1.4, 1.2, -1);
+      P.emit('smoke', wx, this.y + sm.y, wz, -_f.x * 3, 3, -_f.z * 3);
     }
   }
 

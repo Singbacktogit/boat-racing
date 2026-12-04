@@ -19,11 +19,6 @@ export const ITEMS = {
 };
 export const ITEM_ORDER = Object.keys(ITEMS);
 
-const C = {
-  fire: new THREE.Color(0xff8a1c), smoke: new THREE.Color(0x555555), white: new THREE.Color(0xffffff),
-  ink: new THREE.Color(0x15102a), water: new THREE.Color(0x7fd8ff), eel: new THREE.Color(0xc8ff3a),
-};
-
 defineSprite('whirlpool', {
   w: 256, h: 256,
   draw(g) {
@@ -134,12 +129,7 @@ export class ItemSystem {
   }
 
   explode(pos, big = false) {
-    const P = this.game.particles;
-    const n = big ? 40 : 26;
-    for (let k = 0; k < n; k++) {
-      const c = k % 3 === 0 ? C.smoke : k % 3 === 1 ? C.fire : C.white;
-      P.emit(pos.x, pos.y + 0.5, pos.z, (Math.random() - 0.5) * 16, 3 + Math.random() * 10, (Math.random() - 0.5) * 16, c, 1.8 + Math.random(), 0.9, 14);
-    }
+    this.game.particles.burst('blast', pos.x, pos.y + 0.5, pos.z, big ? 40 : 26);
     const pl = this.game.player;
     if (pl && pl.pos.distanceTo(pos) < 70) sfx.boom();
   }
@@ -189,7 +179,7 @@ export class ItemSystem {
         e.pos.y = waveHeight(e.pos.x, e.pos.z, t) + 0.35;
         e.mesh.position.copy(e.pos);
         e.mesh.rotation.y = Math.atan2(e.dir.x, e.dir.z);
-        this.game.particles.emit(e.pos.x - e.dir.x * 1.4, e.pos.y, e.pos.z - e.dir.z * 1.4, 0, 1.5, 0, C.white, 0.9, 0.5, 0);
+        this.game.particles.emit('trail', e.pos.x - e.dir.x * 1.4, e.pos.y, e.pos.z - e.dir.z * 1.4, 0, 1.5, 0);
         const hit = this._boatHit(e.pos, 2.7, e.age < 0.4 ? e.owner : null);
         if (hit) { hit.hit(); this.explode(e.pos); return false; }
         return e.age < e.life;
@@ -240,7 +230,7 @@ export class ItemSystem {
           const p = trail[Math.min(trail.length - 1, k * 2)];
           s.position.set(p.x, p.y + Math.sin(t * 12 + k) * 0.2, p.z);
         });
-        if (Math.random() < 0.5) this.game.particles.emit(e.pos.x, e.pos.y, e.pos.z, 0, 1, 0, C.eel, 0.7, 0.4, 0);
+        if (Math.random() < 0.5) this.game.particles.emit('eel', e.pos.x, e.pos.y, e.pos.z, 0, 1, 0);
         const hit = this._boatHit(e.pos, 2.8, e.age < 0.6 ? e.owner : null);
         if (hit) { hit.hit(); this.explode(e.pos); return false; }
         return e.age < e.life;
@@ -294,7 +284,7 @@ export class ItemSystem {
         e.mesh.scale.setScalar(Math.max(0.01, s));
         if (Math.random() < 0.6) {
           const a = Math.random() * Math.PI * 2;
-          this.game.particles.emit(e.pos.x + Math.cos(a) * R * 0.8, 0.4, e.pos.z + Math.sin(a) * R * 0.8, -Math.sin(a) * 8, 0.5, Math.cos(a) * 8, C.water, 0.8, 0.6, 0);
+          this.game.particles.emit('swirl', e.pos.x + Math.cos(a) * R * 0.8, 0.4, e.pos.z + Math.sin(a) * R * 0.8, -Math.sin(a) * 8, 0.5, Math.cos(a) * 8);
         }
         for (const bt of this.game.boats) {
           if (bt.finished || (bt === e.owner && e.age < 1.5) || bt.airborne || bt.immune > 0) continue;
@@ -329,7 +319,7 @@ export class ItemSystem {
         const s = Math.min(1, e.age * 3) * Math.min(1, (e.life - e.age) * 2);
         e.mesh.scale.setScalar(Math.max(0.01, s));
         e.mesh.rotation.y += dt * 0.5;
-        if (Math.random() < 0.5) this.game.particles.emit(e.pos.x + (Math.random() - 0.5) * 10, 1 + Math.random() * 3, e.pos.z + (Math.random() - 0.5) * 10, 0, 0.5, 0, C.ink, 3, 1, 0);
+        if (Math.random() < 0.5) this.game.particles.emit('inkCloud', e.pos.x + (Math.random() - 0.5) * 10, 1 + Math.random() * 3, e.pos.z + (Math.random() - 0.5) * 10, 0, 0.5, 0);
         for (const bt of this.game.boats) {
           if (bt === e.owner || hitSet.has(bt)) continue;
           if (Math.hypot(bt.pos.x - e.pos.x, bt.pos.z - e.pos.z) < 7.5 && bt.y < 5) { hitSet.add(bt); bt.applyInk(3); }
@@ -366,7 +356,7 @@ export class ItemSystem {
         if (!struck && k >= 1) {
           struck = true;
           if (tg.hit() && leader) tg.slow = Math.max(tg.slow, 2);
-          for (let n = 0; n < 30; n++) this.game.particles.emit(tg.pos.x, tg.y + 2, tg.pos.z, (Math.random() - 0.5) * 14, 4 + Math.random() * 10, (Math.random() - 0.5) * 14, C.water, 2, 1, 16);
+          this.game.particles.burst('deluge', tg.pos.x, tg.y + 2, tg.pos.z);
           if (tg.isPlayer || this.game.player.pos.distanceTo(tg.pos) < 60) sfx.splash();
         }
         if (e.age > 0.8) e.mesh.material.opacity = 0.75 * (1 - (e.age - 0.8) / 0.4);
