@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { ROLE } from '../palette.js';
 import { waveHeight } from './water.js';
 import { SHOWCASE } from './world.js';
 import { defineSprite, fitUV, frameTexture } from '../gfx/atlas.js';
+import { Foliage, WIND } from './foliage.js';
 
 function rng(seed) {
   return () => {
@@ -128,6 +128,7 @@ export class Track {
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry) res.add(o.geometry);
+      if (o.customDepthMaterial) res.add(o.customDepthMaterial);
       for (const m of [].concat(o.material || [])) res.add(m);
     });
     for (const r of res) r.dispose();
@@ -225,6 +226,7 @@ export class Track {
   }
 
   update(t) {
+    WIND.time = t;
     for (const f of this.floaters) {
       f.mesh.position.y = waveHeight(f.x, f.z, t) + f.off;
     }
@@ -520,34 +522,30 @@ export class Track {
       new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
   }
 
+  // Rocks and snow mounds on the banks; the trees come from foliage.js. The roll sequence is the one the trees and
+  // bushes used to share, so the rocks (and everything drawn from this.rand after them) stay where they were.
   _buildDecor() {
     const hw = this.halfWidth, R = this.rand, alpine = this.theme.decor === 'alpine', pr = this.theme.props;
-    const trees = [], rocks = [], bushes = [];
+    const rocks = [], mounds = [];
     for (let i = 0; i < this.N; i += alpine ? 8 : 11) {
       const side = R() < 0.5 ? -1 : 1;
       const off = hw + 6 + R() * 26;
       const p = this.pointAt(i, side * off);
       if (this.minDist(p.x, p.z) < hw + 4) continue;
       const y = this._bankY(i, off) - 0.3, roll = R();
-      const list = roll < 0.6 ? trees : roll < 0.82 ? bushes : rocks;
-      const sc = 0.75 + R() * 0.6;
-      list.push(this._m4(p.x, y, p.z, R() * 6, sc, sc, sc, (R() - 0.5) * 0.2, (R() - 0.5) * 0.2));
+      const list = roll < 0.6 ? null : roll < 0.82 ? (alpine ? mounds : null) : rocks;
+      const sc = 0.75 + R() * 0.6, m = this._m4(p.x, y, p.z, R() * 6, sc, sc, sc, (R() - 0.5) * 0.2, (R() - 0.5) * 0.2);
+      list?.push(m);
     }
-    const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
-    const cone = (r, h, y, seg = 8) => new THREE.ConeGeometry(r, h, seg).translate(0, y, 0);
-    if (alpine) {
-      this._instances(trees,
-        [new THREE.CylinderGeometry(0.35, 0.5, 3, 6).translate(0, 1.5, 0), lam(pr.trunk)],
-        [mergeGeometries([cone(3, 4.5, 4.5), cone(2.3, 3.8, 7), cone(1.5, 3.2, 9.3)]), lam(pr.canopy, { flatShading: true })],
-        [mergeGeometries([cone(1.8, 1.6, 6.15), cone(1.4, 1.4, 8.4), cone(0.95, 1.3, 10.4)]), lam(pr.canopyTop, { flatShading: true })]);
-      this._instances(bushes, [new THREE.DodecahedronGeometry(1.4, 0).translate(0, 0.6, 0), lam(pr.bush, { flatShading: true })]);
-    } else {
-      this._instances(trees,
-        [new THREE.CylinderGeometry(0.3, 0.5, 7, 6).translate(0, 3.5, 0), lam(pr.trunk)],
-        [cone(3.6, 1.6, 7.4, 7), lam(pr.canopy, { flatShading: true })],
-        [cone(2.3, 1.3, 8.1, 6), lam(pr.canopyTop, { flatShading: true })]);
-      this._instances(bushes, [new THREE.IcosahedronGeometry(1.5, 0).translate(0, 0.8, 0), lam(pr.bush, { flatShading: true })]);
-    }
+    // Trees: their own seeded sequence, kept clear of the rocks, the landmark and the start gate.
+    const clear = rocks.map((m) => ({ x: m.elements[12], z: m.elements[14], r: 2.5 }));
+    const spot = (i, lat, r) => { const p = this.pointAt(i, lat); clear.push({ x: p.x, z: p.z, r }); };
+    for (const s of [-1, 1]) spot(0, s * (hw + 1.8), 3);
+    if (this.course.landmark === 'lighthouse') spot(Math.round(40 / this.spacing), -(hw + 16), 6);
+    else for (const s of [-1, 1]) spot(Math.round(130 / this.spacing), s * (hw + 6), 9);
+    this.foliage = new Foliage(this.group, rng(4242));
+    this.foliage.plantBanks(this, this.theme.foliage.banks, clear);
+    if (alpine) this._instances(mounds, [new THREE.DodecahedronGeometry(1.4, 0).translate(0, 0.6, 0), new THREE.MeshLambertMaterial({ color: pr.mound, flatShading: true })]);
     this._instances(rocks, [new THREE.DodecahedronGeometry(1.6, 0).scale(1.3, 0.8, 1.1).translate(0, 0.9, 0),
       new THREE.MeshStandardMaterial({ color: pr.stone, flatShading: true, roughness: 1 })]);
 
@@ -569,7 +567,7 @@ export class Track {
 
   _buildScenery() {
     const R = this.rand, c = this.center, alpine = this.theme.decor === 'alpine', pr = this.theme.props;
-    const big = [], small = [];
+    const big = [], small = [], shapes = [];
     const n = alpine ? 26 : 16;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + R() * 0.3;
@@ -580,11 +578,14 @@ export class Track {
         const r = Math.min(90 + R() * 120, clear / 1.2), h = 150 + R() * 200, rz = r * (0.8 + R() * 0.4);
         if (r < 40) continue;
         big.push(this._m4(x, -2, z, 0, r, h, rz));
+        shapes.push([x, -2, z, r, h, rz]);
         small.push(this._m4(x, -2 + h * 0.56, z, 0, r * 0.47, h * 0.44, rz * 0.47));
       } else {
         const r = Math.min(30 + R() * 60, clear / 1.6), rz = r * (0.7 + R() * 0.5);
         if (r < 15) continue;
-        big.push(this._m4(x, -1, z, 0, r, 12 + R() * 40, rz));
+        const h = 12 + R() * 40;
+        big.push(this._m4(x, -1, z, 0, r, h, rz));
+        shapes.push([x, -1, z, r, h, rz]);
         small.push(this._m4(x, -0.3, z, 0, r * 1.12, 2, rz * 1.12));
       }
     }
@@ -597,6 +598,13 @@ export class Track {
       this._instances(big, [new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(pr.hill)]);
       this._instances(small, [new THREE.CylinderGeometry(1, 1, 1, 16), mat(pr.hillRim)]);
     }
+    // far forests: over the hills, or up the course-facing side of the peaks
+    const far = this.theme.foliage.far;
+    for (const sh of shapes) {
+      if (alpine) this.foliage.plantCone(...sh, c.x, c.z, far);
+      else this.foliage.plantDome(...sh, far);
+    }
+    this.foliage.finish();
   }
 
   // Squared distance from each texel of the lane-map grid to the centre line, out to maxD, using chords

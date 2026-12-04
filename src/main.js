@@ -6,6 +6,7 @@ import { CHARACTERS } from './characters.js';
 import { World, SHOWCASE } from './scene/world.js';
 import { Water, waveHeight } from './scene/water.js';
 import { Track } from './scene/track.js';
+import { bakeImpostors } from './scene/foliage.js';
 import { COURSES } from './scene/courses.js';
 import { Boat } from './boat/boat.js';
 import { buildBoat } from './boat/boatModel.js';
@@ -28,8 +29,11 @@ class Game {
     this.atlas = buildAtlas({ padding: 8, maxSize: 2048 });
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('atlas')) showAtlasOverlay();
     this.world = new World(document.getElementById('app'));
+    bakeImpostors(this.world.renderer);
     this.scene = this.world.scene;
     this.camera = this.world.camera;
+    // Near trees are re-picked around whatever the game camera sees, before each render of the scene.
+    this.scene.onBeforeRender = (r, s, cam) => { if (cam === this.camera) this.track.foliage.cull(cam); };
     this.water = new Water(this.scene, this.world.sunDir);
     this.particles = new Particles(this.scene);
     this.controls = new Controls();

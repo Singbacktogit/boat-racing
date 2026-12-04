@@ -9,7 +9,9 @@ const { jade, sky, sand, ink } = PALETTE;
 // colour is pulled toward a horizon-to-zenith ramp by `tint` (0..1) at Preetham's luminance, scaled by `exposure`.
 // cloudShade scales the horizon colour into the clouds' shadow side. theme.fog: exponential height fog, `density`
 // per metre at height `base`, falling off as exp(-falloff * height). envIntensity scales scene.environment.
-// theme.props colours the decor and scenery meshes; theme.grade is the LUT grade spec (see scene/grade.js).
+// theme.foliage: the tree mix and density on the banks and the far shores (see scene/foliage.js; mix entries are
+// { species, weight, scale: [min, max], sink } on the banks and the hills, { species, band: [t0, t1], scale } on peaks).
+// theme.props colours the rocks, snow mounds and scenery meshes; theme.grade is the LUT grade spec (see scene/grade.js).
 // theme.water: sigma is the Beer–Lambert absorption per metre (r, g, b), scatter the colour of deep water,
 // maxDepth and laneDepth the open-sea and lane-centre depths in metres, bed the [sand, rock] colours of the bed
 // (rock matches the rock meshes, so the waterline around a rock has no seam).
@@ -45,10 +47,20 @@ export const COURSES = [
       rock: ROLE.stone,
       decor: 'tropical',
       props: {
-        trunk: ROLE.trunk, canopy: ROLE.foliage, canopyTop: ROLE.foliageHi, bush: jade[500],
         stone: ROLE.stone, hill: jade[500], hillRim: ROLE.bankSand,
       },
       grade: { lift: [0.02, 0.025, 0.02], gamma: 1, gain: [1, 1, 0.98], saturation: 1.06, huePull: 0.3 },
+      foliage: {
+        banks: {
+          spacing: 4.5, density: 0.72,
+          mix: [
+            { species: 'palm', weight: 0.45, scale: [0.95, 1.4] },
+            { species: 'broadleaf', weight: 0.35, scale: [0.9, 1.35] },
+            { species: 'broadleaf', weight: 0.2, scale: [0.35, 0.5], sink: 1.2 },
+          ],
+        },
+        far: { spacing: 7, mix: [{ species: 'palm', weight: 0.35, scale: [1.3, 1.8] }, { species: 'broadleaf', weight: 0.65, scale: [1.4, 2] }] },
+      },
     },
   },
   {
@@ -81,10 +93,19 @@ export const COURSES = [
       rock: sky[200],
       decor: 'alpine',
       props: {
-        trunk: sand[900], canopy: jade[800], canopyTop: PALETTE.foam, bush: sky[50],
-        stone: ink[500], hill: ink[500], hillRim: PALETTE.foam, ice: sky[200], floe: sky[50], iceGlow: sky[700],
+        mound: sky[50], stone: ink[500], hill: ink[500], hillRim: PALETTE.foam, ice: sky[200], floe: sky[50], iceGlow: sky[700],
       },
       grade: { lift: [0.01, 0.02, 0.035], gamma: 1.02, gain: [0.98, 1, 1.02], saturation: 0.95, huePull: 0.25 },
+      foliage: {
+        banks: {
+          spacing: 4.2, density: 0.68,
+          mix: [{ species: 'pine', weight: 0.6, scale: [0.8, 1.3] }, { species: 'snowPine', weight: 0.4, scale: [0.8, 1.3] }],
+        },
+        far: {
+          spacing: 12,
+          mix: [{ species: 'pine', band: [0.02, 0.3], scale: [1.6, 2.4] }, { species: 'snowPine', band: [0.3, 0.5], scale: [1.6, 2.4] }],
+        },
+      },
     },
   },
 ];

@@ -133,11 +133,11 @@ export function buildAtlas({ padding = 8, maxSize = 2048 } = {}) {
   const cells = pending.splice(0).map((e) => ({ e, cw: align(e.w) + pad * 2, ch: align(e.h) + pad * 2 }));
   for (const c of cells) if (c.cw > maxSize || c.ch > maxSize) throw new Error(`atlas: "${c.e.name}" does not fit ${maxSize}`);
   cells.sort((a, b) => b.ch - a.ch);
-  // the page width that wastes the least area, then the fewest pages
+  // the page width that needs the fewest pages, then wastes the least area (a material samples one page)
   let best = null;
   for (let W = pot(Math.max(...cells.map((c) => c.cw))); W <= maxSize; W *= 2) {
     const pages = shelfPack(cells, W, maxSize), area = pages.reduce((s, p) => s + p.w * p.h, 0);
-    if (!best || area < best.area || (area === best.area && pages.length < best.pages.length)) best = { pages, area };
+    if (!best || pages.length < best.pages.length || (pages.length === best.pages.length && area < best.area)) best = { pages, area };
   }
   for (const pl of best.pages) {
     const index = atlas.pages.length, page = drawPage(pl, pad);

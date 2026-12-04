@@ -53,9 +53,6 @@ export const ROLE = {
   bankSandHi: sand[300],
   bankGrass: jade[400],
   bankGrassDeep: jade[600],
-  foliage: jade[600],
-  foliageHi: jade[400],
-  trunk: sand[800],
   stone: ink[400],
 };
 

@@ -85,6 +85,11 @@ export class World {
     this.composer.addPass(new RenderPass(scene, this.camera));
     this.composer.addPass(new OutputPass());
     this.lutPass = new LUTPass();
+    // The canvas is composited with its alpha, and alpha-to-coverage foliage leaves alpha < 1 in its edge samples,
+    // so the last pass writes an opaque frame.
+    const lm = this.lutPass.material, last = 'gl_FragColor = vec4( mix( val, lutVal, intensity ) );';
+    if (!lm.fragmentShader.includes(last)) throw new Error('LUTPass shader patch not found');
+    lm.fragmentShader = lm.fragmentShader.replace(last, 'gl_FragColor = vec4( mix( val.rgb, lutVal.rgb, intensity ), 1.0 );');
     this.composer.addPass(this.lutPass);
     this.composer.setSize(window.innerWidth, window.innerHeight);
 

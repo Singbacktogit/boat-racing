@@ -9,6 +9,7 @@ The captain select screen has a course picker (`#course-picker`, top right). It 
 - `course-race`: `Race!`, Enter, double-clicking a card, `Restart race`, and `Race again` all race on the selected course (`game.course.id`).
 - `course-cleanup`: switching disposes the old course. `game.scene.children.length` is the same before and after a round trip, and GPU geometry and texture counts stay flat across repeated switches.
 - `course-sky`: each course has its own Preetham sky (sun elevation and azimuth from `theme.sky`), clouds that reflect in the water, and exponential height fog that fades distant land and water into the sky colour in the view direction. The sun direction (`game.world.sunDir`) differs per course, so shadows and the water's sun glint move with the course.
+- `course-foliage`: dense forests on the banks (palms and broadleaf on Sunny Shoals, pines and snowy pines on Glacier Fjord) and on the far hills and peaks, swaying in the wind. `game.track.foliage.stats()` gives the tree counts per species. Within 90 m a tree is a leaf-card mesh, beyond 110 m a baked impostor, and between the two they crossfade with dither. `verify-artifacts/env-p6/p6.js` has the views, a dolly through the switch, a wind pair and a cost probe.
 - `course-water`: the water shelves from the bed showing through in the shallows to deep scatter colour in the lane centre and the open sea (Beer–Lambert over `bedTex`), fades into the bank colour at the waterline, has foam at the shore and around rocks, dashed streaks and ripples that flow along the lane, and caustics that fade with depth.
 
 ## How to get to it (user POV)
@@ -29,6 +30,8 @@ Preconditions:
 - **Proof.** Snap `courses/<NN>-countdown-<id>` and `courses/<NN>-racing-<id>`, open the PNGs, and check the lane water. Take a composite `computer screenshot` of the select screen for the picker panel.
 
 ## Gotchas
+
+- Near trees are re-picked in `scene.onBeforeRender` for the game camera, so a probe that moves the camera gets the right level of detail on its next render. The wind follows game time, so it freezes while paused; unpause to see it move.
 
 - Since P3 a switch also re-bakes the sky into a PMREM (≈ 2–6 ms) and refits the fog colours (≈ 1 ms). `renderer.info.memory.textures` stays flat across switches.
 - A course switch rebuilds the whole track (the lane and bed maps take ≈ 170 ms since P2, up from ≈ 95 ms). A `tide.snap` taken in the same tick as the switch can still show the previous camera, so wait one frame first.
