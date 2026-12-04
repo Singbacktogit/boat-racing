@@ -42,8 +42,9 @@ Phases run one after another, one commit each.
 - [x] Exponential height fog coloured by the sky in the view direction, on the water, the banks and the scenery.
 
 ## P4 Atlas pipeline
-- [ ] `buildAtlas(entries, { padding })`: shelf packing, edge-extruded padding, a JSON frame map `{ name: { x, y, w, h, u0, v0, u1, v1 } }`, and an optional flipbook (`name_0..n`). The atlas is drawn with canvas at load time.
-- [ ] Banners and UI icons move onto the atlas. Repeating textures stay separate.
+- [x] `buildAtlas(entries, { padding })`: shelf packing, edge-extruded padding, a JSON frame map `{ name: { x, y, w, h, u0, v0, u1, v1 } }`, and an optional flipbook (`name_0..n`). The atlas is drawn with canvas at load time. Built as `src/gfx/atlas.js`: entries register through `defineSprite`/`defineFlipbook`, and a later `buildAtlas()` appends pages for late entries.
+- [x] Banners and UI icons move onto the atlas. Repeating textures stay separate. The start-line checker stays separate because it needs `NearestFilter`. Ability icons stay emoji because they sit inline in text (toasts, captain select).
+- [x] Measured against `5362429` with the buffer pinned to 1280x1282. Frame time shows no regression: P4 runs at 1.43–1.63 ms/frame against 1.53–2.25 on main, and the spread is wider than any change. Draw calls are unchanged within the rival line-up spread, because each atlas frame keeps its own material. GPU textures fall from 15 to 13. Texture memory rises by about 4.5 MB, because one 1024² page also holds the item icons and the P5 flipbooks. The atlas builds in 63–142 ms at load.
 
 ## P5 Particles
 - [ ] Flipbooks for spray, splash, foam and sparkle. A per-particle frame attribute is sampled from the atlas inside the single `Points` draw.

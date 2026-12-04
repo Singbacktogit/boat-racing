@@ -18,10 +18,15 @@ import { RaceManager } from './race/raceManager.js';
 import { HUD } from './ui/hud.js';
 import { Menus } from './ui/menus.js';
 import { Particles } from './fx/particles.js';
+import './fx/flipbooks.js';
+import { buildAtlas, showAtlasOverlay } from './gfx/atlas.js';
 import { sfx } from './audio/sfx.js';
 
 class Game {
   constructor() {
+    // Every module registered its sprites at import; pack them before anything takes a frame.
+    this.atlas = buildAtlas({ padding: 8, maxSize: 2048 });
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('atlas')) showAtlasOverlay();
     this.world = new World(document.getElementById('app'));
     this.scene = this.world.scene;
     this.camera = this.world.camera;

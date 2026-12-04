@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { waveHeight } from '../scene/water.js';
 import { sfx } from '../audio/sfx.js';
+import { defineSprite, fitUV, frameTexture } from '../gfx/atlas.js';
 
 // front/back = roulette weight when in 1st place / last place (linearly blended by position).
 export const ITEMS = {
-  kelp: { name: 'Turbo Kelp', icon: '🌿', front: 10, back: 12 },
-  kelp3: { name: 'Triple Kelp', icon: '🌿', front: 0, back: 12 },
-  shield: { name: 'Bubble Shield', icon: '🛡️', front: 18, back: 3 },
-  ink: { name: 'Squid Ink', icon: '🦑', front: 5, back: 8 },
-  torpedo: { name: 'Torpedo', icon: '🚀', front: 20, back: 8 },
-  eel: { name: 'Homing Eel', icon: '🐍', front: 3, back: 14 },
-  mine: { name: 'Floating Mine', icon: '💣', front: 22, back: 2 },
-  whirlpool: { name: 'Whirlpool', icon: '🌀', front: 14, back: 4 },
-  tidal: { name: 'Tidal Wave', icon: '🌊', front: 0, back: 6 },
-  anchor: { name: 'Anchor Drop', icon: '⚓', front: 0, back: 8 },
-  gold: { name: 'Golden Propeller', icon: '✨', front: 0, back: 8 },
+  kelp: { name: 'Turbo Kelp', front: 10, back: 12 },
+  kelp3: { name: 'Triple Kelp', front: 0, back: 12 },
+  shield: { name: 'Bubble Shield', front: 18, back: 3 },
+  ink: { name: 'Squid Ink', front: 5, back: 8 },
+  torpedo: { name: 'Torpedo', front: 20, back: 8 },
+  eel: { name: 'Homing Eel', front: 3, back: 14 },
+  mine: { name: 'Floating Mine', front: 22, back: 2 },
+  whirlpool: { name: 'Whirlpool', front: 14, back: 4 },
+  tidal: { name: 'Tidal Wave', front: 0, back: 6 },
+  anchor: { name: 'Anchor Drop', front: 0, back: 8 },
+  gold: { name: 'Golden Propeller', front: 0, back: 8 },
 };
 export const ITEM_ORDER = Object.keys(ITEMS);
 
@@ -23,27 +24,24 @@ const C = {
   ink: new THREE.Color(0x15102a), water: new THREE.Color(0x7fd8ff), eel: new THREE.Color(0xc8ff3a),
 };
 
-function spiralTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(128, 128, 5, 128, 128, 128);
-  grd.addColorStop(0, 'rgba(5,30,60,1)'); grd.addColorStop(0.6, 'rgba(30,120,180,0.85)'); grd.addColorStop(1, 'rgba(120,220,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 5;
-  for (let arm = 0; arm < 4; arm++) {
-    g.beginPath();
-    for (let k = 0; k < 120; k++) {
-      const a = arm * Math.PI / 2 + k * 0.08, r = k * 1.0;
-      const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
-      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+defineSprite('whirlpool', {
+  w: 256, h: 256,
+  draw(g) {
+    const grd = g.createRadialGradient(128, 128, 5, 128, 128, 128);
+    grd.addColorStop(0, 'rgba(5,30,60,1)'); grd.addColorStop(0.6, 'rgba(30,120,180,0.85)'); grd.addColorStop(1, 'rgba(120,220,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 5;
+    for (let arm = 0; arm < 4; arm++) {
+      g.beginPath();
+      for (let k = 0; k < 120; k++) {
+        const a = arm * Math.PI / 2 + k * 0.08, r = k * 1.0;
+        const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+        if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
     }
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+  },
+});
 
 export class ItemSystem {
   constructor(game) {
@@ -55,7 +53,7 @@ export class ItemSystem {
       metal: std(0x8f99a3), red: std(0xe23b2e), dark: std(0x22262d), eel: std(0x9be22a, { emissive: 0x2a5a00 }),
       eelBelly: std(0xffe35a), white: std(0xffffff), anchor: std(0x3a3f48, { metalness: 0.7 }),
       wave: new THREE.MeshStandardMaterial({ color: 0x3fb8ff, transparent: true, opacity: 0.75, roughness: 0.1, side: THREE.DoubleSide }),
-      whirl: new THREE.MeshBasicMaterial({ map: spiralTexture(), transparent: true, depthWrite: false }),
+      whirl: new THREE.MeshBasicMaterial({ map: frameTexture('whirlpool'), transparent: true, depthWrite: false }),
       inkCloud: new THREE.MeshBasicMaterial({ color: 0x15102a, transparent: true, opacity: 0.75, depthWrite: false }),
     };
   }
@@ -283,7 +281,7 @@ export class ItemSystem {
   spawnWhirlpool(b) {
     const { pos, idx, lat } = this._placeBehind(b, 8);
     const R = 10;
-    const geo = new THREE.CircleGeometry(R, 40);
+    const geo = fitUV(new THREE.CircleGeometry(R, 40), 'whirlpool');
     geo.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geo, this.m.whirl.clone());
     if (b.isPlayer) sfx.whoosh();

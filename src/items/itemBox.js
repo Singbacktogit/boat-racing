@@ -1,29 +1,27 @@
 import * as THREE from 'three';
 import { waveHeight } from '../scene/water.js';
+import { defineSprite, fitUV, frameTexture } from '../gfx/atlas.js';
 
-function boxTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createLinearGradient(0, 0, 128, 128);
-  grd.addColorStop(0, '#ff5fa2'); grd.addColorStop(0.35, '#ffd23f'); grd.addColorStop(0.7, '#3fe0c8'); grd.addColorStop(1, '#6a7bff');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = 'rgba(10,40,80,0.55)'; g.fillRect(12, 12, 104, 104);
-  g.fillStyle = '#fff'; g.font = 'bold 88px Impact, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.strokeStyle = '#0b3a6b'; g.lineWidth = 6;
-  g.strokeText('?', 64, 70); g.fillText('?', 64, 70);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+defineSprite('itemBox', {
+  w: 128, h: 128,
+  draw(g, w, h) {
+    const grd = g.createLinearGradient(0, 0, w, h);
+    grd.addColorStop(0, '#ff5fa2'); grd.addColorStop(0.35, '#ffd23f'); grd.addColorStop(0.7, '#3fe0c8'); grd.addColorStop(1, '#6a7bff');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(10,40,80,0.55)'; g.fillRect(12, 12, 104, 104);
+    g.fillStyle = '#fff'; g.font = 'bold 88px Impact, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.strokeStyle = '#0b3a6b'; g.lineWidth = 6;
+    g.strokeText('?', 64, 70); g.fillText('?', 64, 70);
+  },
+});
 
 export class ItemBoxes {
   constructor(game) {
     this.game = game;
     this.boxes = [];
-    this.geo = new THREE.BoxGeometry(2.3, 2.3, 2.3);
-    this.mat = new THREE.MeshStandardMaterial({ map: boxTexture(), transparent: true, opacity: 0.92, emissive: 0x4466ff, emissiveIntensity: 0.35, roughness: 0.25 });
+    this.geo = fitUV(new THREE.BoxGeometry(2.3, 2.3, 2.3), 'itemBox');
+    this.mat = new THREE.MeshStandardMaterial({ map: frameTexture('itemBox'), transparent: true, opacity: 0.92, emissive: 0x4466ff, emissiveIntensity: 0.35, roughness: 0.25 });
     this.coreGeo = new THREE.IcosahedronGeometry(0.55, 0);
     this.coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   }

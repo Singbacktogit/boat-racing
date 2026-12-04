@@ -23,6 +23,7 @@ Preconditions:
 - A race is in state `race` (after GO). The instance is the dev server (doctor `devMode: true`) for the cheat path.
 
 - **Get an item (cheat path).** Press 1. Run `await tide.tap('Digit1')`. `player.item` is `kelp` and `hud.item` is `Turbo Kelp`.
+- **Icon.** The slot draws the item as an atlas sprite (`cssSprite('item_<id>')`), not an emoji. After a cheat key, `#item-icon`'s `style.backgroundImage` is a `blob:` URL (the atlas page); after the item is used it is `none`. Prove the look with `computer zoom` on the slot (bottom left) and `save_to_disk`. All 11 icons: tap `Digit1`…`Digit0`, `Minus` one at a time, unpaused (cheats are ignored while paused), and zoom after each.
 - **Use it.** Press E. Run `await tide.tap('KeyE')`. `player.item` is null and `player.boost` is about 1.0.
 - **Ability.** Press Q. Run `await tide.tap('KeyQ')`. For Splash: `abilityCd` is about 7.9 and `hud.ability` is `Quick Paddle 8s`.
 - **Reset cooldown.** Press `` ` ``. Run `await tide.tap('Backquote')`. `abilityCd` is 0.
@@ -34,4 +35,5 @@ Preconditions:
 - The cheat path skips the roulette and the pickup. A change to boxes or the roulette weighting must be proven through the **real pickup path**, not the cheats.
 - E is ignored while the roulette is spinning (`rolling: true`).
 - Some abilities are blocked while spun out (all except Coral's heal).
-- Proven on 2026-12-01 (cheat path only): kelp → E boost 1.02, Q cooldown 7.83, `` ` `` reset to 0. The real pickup path has not been driven yet.
+- `hud.item` in `tide.state()` is the item's name only. The icon is a CSS background, so only a screenshot shows it. `game.atlas.json()` lists the frames, and `?atlas` on the URL (dev) overlays the atlas pages.
+- Proven on 2026-12-01 (cheat path only): kelp → E boost 1.02, Q cooldown 7.83, `` ` `` reset to 0. The real pickup path has not been driven yet. 2026-12-03: all 11 slot icons checked from the atlas via the cheat keys (env-p4).

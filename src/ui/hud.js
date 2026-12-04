@@ -2,6 +2,8 @@ import { CONFIG } from '../config.js';
 import { ITEMS, ITEM_ORDER } from '../items/items.js';
 import { sfx } from '../audio/sfx.js';
 import { ROLE, alpha } from '../palette.js';
+import { cssSprite } from '../gfx/atlas.js';
+import { itemSprite } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 export const ordinal = (n) => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
@@ -23,6 +25,7 @@ export class HUD {
     this.map = $('minimap');
     this.ctx = this.map.getContext('2d');
     this.rollFlip = 0; this.rollIdx = 0;
+    this.iconId = null;
     this.wrongT = 0;
     this.slowT = 0;
     this.lastStatus = '';
@@ -40,6 +43,13 @@ export class HUD {
     tr.pos.forEach((p, i) => { const [x, y] = this.proj(p.x, p.z); if (i === 0) path.moveTo(x, y); else path.lineTo(x, y); });
     path.closePath();
     this.path = path;
+  }
+
+  // The item slot shows the item's atlas sprite; the style only changes when the item does.
+  setItemIcon(id) {
+    if (id === this.iconId) return;
+    this.iconId = id;
+    Object.assign(this.el.itemIcon.style, id ? cssSprite(itemSprite(id)) : { backgroundImage: 'none' });
   }
 
   show() { this.el.hud.classList.remove('hidden'); }
@@ -81,7 +91,7 @@ export class HUD {
       if (this.rollFlip <= 0) {
         this.rollFlip = 0.07 + (1.5 - p.rollTimer) * 0.04;
         this.rollIdx = (this.rollIdx + 1 + Math.floor(Math.random() * 3)) % ITEM_ORDER.length;
-        el.itemIcon.textContent = ITEMS[ITEM_ORDER[this.rollIdx]].icon;
+        this.setItemIcon(ITEM_ORDER[this.rollIdx]);
         sfx.tick();
       }
       el.itemIcon.classList.add('rolling');
@@ -90,16 +100,16 @@ export class HUD {
     } else {
       el.itemIcon.classList.remove('rolling');
       if (p.gold > 0) {
-        el.itemIcon.textContent = ITEMS.gold.icon;
+        this.setItemIcon('gold');
         el.itemName.textContent = `Golden Propeller ${p.gold.toFixed(1)}s - spam E!`;
         el.itemCount.textContent = '';
       } else if (p.item) {
         const it = ITEMS[p.item];
-        el.itemIcon.textContent = it.icon;
+        this.setItemIcon(p.item);
         el.itemName.textContent = it.name;
         el.itemCount.textContent = p.item === 'kelp3' ? `x${p.itemCharges}` : '';
       } else {
-        el.itemIcon.textContent = '';
+        this.setItemIcon(null);
         el.itemName.textContent = '';
         el.itemCount.textContent = '';
       }

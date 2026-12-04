@@ -4,6 +4,7 @@ import { CONFIG } from '../config.js';
 import { ROLE } from '../palette.js';
 import { waveHeight } from './water.js';
 import { SHOWCASE } from './world.js';
+import { defineSprite, fitUV, frameTexture } from '../gfx/atlas.js';
 
 function rng(seed) {
   return () => {
@@ -35,15 +36,39 @@ function dataTex(data, w, h) {
   return t;
 }
 
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
+const checkerboard = (g, w, h, s) => {
+  for (let x = 0; x < w / s; x++) for (let y = 0; y < h / s; y++) {
+    g.fillStyle = (x + y) % 2 ? '#111' : '#fff';
+    g.fillRect(x * s, y * s, s, s);
+  }
+};
+
+defineSprite('startBanner', {
+  w: 992, h: 128,
+  draw(g, w, h) {
+    checkerboard(g, w, h, 32);
+    g.fillStyle = ROLE.uiPanel;
+    g.fillRect(w * 0.25, 10, w * 0.5, h - 20);
+    g.fillStyle = ROLE.uiAccent;
+    g.font = 'italic bold 84px Impact, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('TIDE RUSH', w / 2, h / 2 + 4);
+  },
+});
+
+defineSprite('boostPad', {
+  w: 128, h: 192,
+  draw(g, w, h) {
+    const grd = g.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, '#ff7a1a'); grd.addColorStop(1, '#ffd23f');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fff'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let k = 0; k < 3; k++) {
+      const y = 30 + k * 55;
+      g.beginPath(); g.moveTo(20, y); g.lineTo(w / 2, y + 36); g.lineTo(w - 20, y); g.stroke();
+    }
+  },
+});
 
 export class Track {
   constructor(scene, course) {
@@ -98,11 +123,12 @@ export class Track {
 
   dispose() {
     this.scene.remove(this.group);
-    const res = new Set([this.laneTex, this.phaseTex, this.bedTex]);
+    // Atlas textures belong to the atlas and outlive the track.
+    const res = new Set([this.laneTex, this.phaseTex, this.bedTex, this.checker]);
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry) res.add(o.geometry);
-      for (const m of [].concat(o.material || [])) { res.add(m); if (m.map) res.add(m.map); }
+      for (const m of [].concat(o.material || [])) res.add(m);
     });
     for (const r of res) r.dispose();
   }
@@ -309,14 +335,14 @@ export class Track {
   _buildStart() {
     const hw = this.halfWidth;
     const p = this.pos[0], h = this.headingAt(0);
-    const checker = canvasTex(256, 64, (g, w, hh) => {
-      const s = 16;
-      for (let x = 0; x < w / s; x++) for (let y = 0; y < hh / s; y++) {
-        g.fillStyle = (x + y) % 2 ? '#111' : '#fff';
-        g.fillRect(x * s, y * s, s, s);
-      }
-    });
-    checker.wrapS = checker.wrapT = THREE.RepeatWrapping;
+    // The start line keeps its own texture: its hard squares are magnified up to ~10x near the grid and need
+    // NearestFilter, which one frame of a linear, mipmapped atlas page can't have.
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    checkerboard(c.getContext('2d'), 256, 64, 16);
+    const checker = this.checker = new THREE.CanvasTexture(c);
+    checker.colorSpace = THREE.SRGBColorSpace;
+    checker.anisotropy = 4;
     checker.magFilter = THREE.NearestFilter;
 
     // floating start line
@@ -336,21 +362,8 @@ export class Track {
       pil.castShadow = true;
       this.add(pil);
     }
-    const bannerTex = canvasTex(1024, 128, (g, w, hh) => {
-      const s = 32;
-      for (let x = 0; x < w / s; x++) for (let y = 0; y < hh / s; y++) {
-        g.fillStyle = (x + y) % 2 ? '#111' : '#fff';
-        g.fillRect(x * s, y * s, s, s);
-      }
-      g.fillStyle = ROLE.uiPanel;
-      g.fillRect(w * 0.25, 10, w * 0.5, hh - 20);
-      g.fillStyle = ROLE.uiAccent;
-      g.font = 'italic bold 84px Impact, sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('TIDE RUSH', w / 2, hh / 2 + 4);
-    });
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 6, 3.4, 0.6),
-      new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.6 }));
+    const banner = new THREE.Mesh(fitUV(new THREE.BoxGeometry(hw * 2 + 6, 3.4, 0.6), 'startBanner'),
+      new THREE.MeshStandardMaterial({ map: frameTexture('startBanner'), roughness: 0.6 }));
     banner.position.set(p.x, 13.5, p.z);
     banner.rotation.y = h;
     banner.castShadow = true;
@@ -447,24 +460,15 @@ export class Track {
   }
 
   _buildBoostPads() {
-    const tex = canvasTex(128, 192, (g, w, h) => {
-      const grd = g.createLinearGradient(0, 0, 0, h);
-      grd.addColorStop(0, '#ff7a1a'); grd.addColorStop(1, '#ffd23f');
-      g.fillStyle = grd; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#fff'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
-      for (let k = 0; k < 3; k++) {
-        const y = 30 + k * 55;
-        g.beginPath(); g.moveTo(20, y); g.lineTo(w / 2, y + 36); g.lineTo(w - 20, y); g.stroke();
-      }
-    });
-    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const mat = new THREE.MeshBasicMaterial({ map: frameTexture('boostPad') });
+    const padGeo = fitUV(new THREE.PlaneGeometry(6, 9), 'boostPad');
     const baseMat = new THREE.MeshLambertMaterial({ color: 0x553311 });
     for (const [f, lat] of this.course.layout.boostPads) {
       const i = this.featureIdx(f);
       const pad = { idx: i, lat, len: 9, w: 6 };
       const p = this.pointAt(i, lat);
       const g = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(6, 9), mat);
+      const top = new THREE.Mesh(padGeo, mat);
       top.rotation.x = -Math.PI / 2;
       top.position.y = 0.16;
       const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.3, 9.4), baseMat);
