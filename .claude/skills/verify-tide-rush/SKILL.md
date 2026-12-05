@@ -45,7 +45,7 @@ Two input paths, both real user paths:
    - `await tide.tap('Enter')` presses and releases (80 ms by default, so at least one frame sees it).
    - `await tide.hold(['KeyW','KeyD'], 1500)` holds several keys together, then releases them.
    - `tide.down('KeyW')` / `tide.up('KeyW')` / `tide.releaseAll()` give manual control.
-   - Key codes: `KeyW`/`ArrowUp` throttle, `KeyS` brake/reverse, `KeyA`/`KeyD` steer, `Space` drift, `KeyE` item, `KeyQ` ability, `KeyC` look back, `Escape`/`KeyP` pause, `Enter` confirm in menus. Dev cheats: `Digit1`…`Digit0`, `Minus` give an item (order: kelp, kelp3, shield, ink, torpedo, eel, mine, whirlpool, tidal, anchor, gold), `Backquote` resets the ability cooldown.
+   - Key codes: `KeyW`/`ArrowUp` throttle, `KeyS` brake/reverse, `KeyA`/`KeyD` steer, `Space` drift, `KeyE` item, `KeyQ` ability, `KeyC` look back, `Escape`/`KeyP` pause, `Enter` confirm in menus. Dev cheats: `Digit1`…`Digit0`, `Minus`, `Equal` give an item (order: kelp, kelp3, shield, ink, torpedo, eel, mine, whirlpool, tidal, anchor, gold, chest), `Backquote` resets the ability cooldown.
    - `tide.state()` is a read-only snapshot: `gameState` (`title|select|countdown|race|results`), `paused`, visible `screens`, `selectedCaptain`, `raceTime`, `player{place,lap,progress,speed,boost,item,itemCharges,rolling,abilityCd,finished,pos}`, the `hud` text (`pos,lap,time,speed,item,ability,toast,center,status`), and the `results` table.
    - `await tide.waitFor(s => <predicate>, ms)` polls the state and throws with the last state on timeout.
 

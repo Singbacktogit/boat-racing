@@ -128,7 +128,7 @@ export class AIDriver {
         else if (behind && this.near(behind, 25) && this.hold > 3) { use = true; back = true; }
         else if (this.hold > 10) use = true;
         break;
-      case 'mine': case 'whirlpool':
+      case 'mine': case 'whirlpool': case 'chest':
         use = (behind && this.near(behind, 35)) || this.hold > 8;
         break;
       default: use = true;

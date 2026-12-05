@@ -23,7 +23,7 @@ Preconditions:
 - A race is in state `race` (after GO). The instance is the dev server (doctor `devMode: true`) for the cheat path.
 
 - **Get an item (cheat path).** Press 1. Run `await tide.tap('Digit1')`. `player.item` is `kelp` and `hud.item` is `Turbo Kelp`.
-- **Icon.** The slot draws the item as an atlas sprite (`cssSprite('item_<id>')`), not an emoji. After a cheat key, `#item-icon`'s `style.backgroundImage` is a `blob:` URL (the atlas page); after the item is used it is `none`. Prove the look with `computer zoom` on the slot (bottom left) and `save_to_disk`. All 11 icons: tap `Digit1`…`Digit0`, `Minus` one at a time, unpaused (cheats are ignored while paused), and zoom after each.
+- **Icon.** The slot draws the item as an atlas sprite (`cssSprite('item_<id>')`), not an emoji. After a cheat key, `#item-icon`'s `style.backgroundImage` is a `blob:` URL (the atlas page); after the item is used it is `none`. Prove the look with `computer zoom` on the slot (bottom left) and `save_to_disk`. All 12 icons: tap `Digit1`…`Digit0`, `Minus`, `Equal` one at a time, unpaused (cheats are ignored while paused), and zoom after each.
 - **Use it.** Press E. Run `await tide.tap('KeyE')`. `player.item` is null and `player.boost` is about 1.0.
 - **Ability.** Press Q. Run `await tide.tap('KeyQ')`. For Splash: `abilityCd` is about 7.9 and `hud.ability` is `Quick Paddle 8s`.
 - **Reset cooldown.** Press `` ` ``. Run `await tide.tap('Backquote')`. `abilityCd` is 0.

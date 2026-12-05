@@ -110,12 +110,13 @@ export class Boat {
   get forward() { return _f.set(Math.sin(this.heading), 0, Math.cos(this.heading)); }
 
   // ---------- effects ----------
-  hit() {
+  // spin out for `dur` seconds, keeping `keep` of the current velocity
+  hit(dur = 1.3, keep = 0.3) {
     if (this.immune > 0 || this.finished) return false;
     if (this.shield > 0) { this.popShield(); return false; }
-    this.spin = this.spinDur = 1.3;
+    this.spin = this.spinDur = dur;
     this.drifting = false;
-    this.vel.multiplyScalar(0.3);
+    this.vel.multiplyScalar(keep);
     this.game.particles.burst('spray', this.pos.x, this.y + 0.5, this.pos.z, 18);
     if (this.isPlayer) { sfx.hit(); this.game.shake = 0.6; }
     return true;

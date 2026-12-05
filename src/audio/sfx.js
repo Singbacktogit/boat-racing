@@ -73,6 +73,7 @@ class Sfx {
   bump() { this.noise(0.15, 0.3, 300); this.tone(90, 0.12, 'sine', 0.2); }
   shield() { this.tone(400, 0.35, 'sine', 0.2, 900); }
   pop() { this.tone(900, 0.15, 'sine', 0.22, 250); this.noise(0.1, 0.15, 3000, 0, 'highpass'); }
+  boing() { this.tone(160, 0.35, 'sine', 0.25, 620); this.tone(620, 0.3, 'triangle', 0.12, 240, 0.18); }
   whoosh() { this.noise(0.7, 0.25, 600, 0, 'bandpass'); }
   ability() { this.tone(300, 0.15, 'triangle', 0.2, 600); this.tone(600, 0.25, 'triangle', 0.2, 1200, 0.1); }
   finalLap() { [660, 880, 990].forEach((f, i) => this.tone(f, 0.18, 'square', 0.1, null, i * 0.12)); }

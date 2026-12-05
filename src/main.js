@@ -134,7 +134,7 @@ class Game {
     } else if (s === 'countdown' || s === 'race') {
       if (e.code === 'Escape' || e.code === 'KeyP') this.setPaused(!this.paused);
       if (import.meta.env.DEV && !this.paused && this.player) {
-        const map = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9, Minus: 10 };
+        const map = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9, Minus: 10, Equal: 11 };
         if (e.code in map) { this.player.item = ITEM_ORDER[map[e.code]]; this.player.itemCharges = this.player.item === 'kelp3' ? 3 : 1; this.player.rollTimer = 0; }
         if (e.code === 'Backquote') this.player.abilityCd = 0;
       }

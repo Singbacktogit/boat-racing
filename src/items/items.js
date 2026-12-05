@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { waveHeight } from '../scene/water.js';
 import { sfx } from '../audio/sfx.js';
 import { defineSprite, fitUV, frameTexture } from '../gfx/atlas.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import chestUrl from '../assets/chest.glb?url';
 
 // front/back = roulette weight when in 1st place / last place (linearly blended by position).
 export const ITEMS = {
@@ -16,8 +19,13 @@ export const ITEMS = {
   tidal: { name: 'Tidal Wave', front: 0, back: 6 },
   anchor: { name: 'Anchor Drop', front: 0, back: 8 },
   gold: { name: 'Golden Propeller', front: 0, back: 8 },
+  chest: { name: 'Trap Chest', front: 16, back: 3 },
 };
 export const ITEM_ORDER = Object.keys(ITEMS);
+
+const CHEST_SCALE = 1.1;
+const CHEST_STUN = 2.2; // seconds a racer sits dead in the water after springing a chest
+const CHEST_SPRUNG = 2.6; // seconds the opened chest lingers before it is gone
 
 defineSprite('whirlpool', {
   w: 256, h: 256,
@@ -51,6 +59,12 @@ export class ItemSystem {
       whirl: new THREE.MeshBasicMaterial({ map: frameTexture('whirlpool'), transparent: true, depthWrite: false }),
       inkCloud: new THREE.MeshBasicMaterial({ color: 0x15102a, transparent: true, opacity: 0.75, depthWrite: false }),
     };
+    // The chest is the one loaded model; until it arrives the roulette leaves it out.
+    this.chest = null;
+    new GLTFLoader().load(chestUrl, (gltf) => {
+      gltf.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      this.chest = { scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map((a) => [a.name, a])) };
+    });
   }
 
   get scene() { return this.game.scene; }
@@ -68,7 +82,12 @@ export class ItemSystem {
     let p = o.length > 1 ? Math.max(0, o.indexOf(b)) / (o.length - 1) : 0;
     if (b.luckyRoll) { p = 1; b.luckyRoll = false; }
     let total = 0;
-    const w = ITEM_ORDER.map((id) => { const it = ITEMS[id]; const v = it.front + (it.back - it.front) * p; total += v; return v; });
+    const w = ITEM_ORDER.map((id) => {
+      const it = ITEMS[id];
+      const v = id === 'chest' && !this.chest ? 0 : it.front + (it.back - it.front) * p;
+      total += v;
+      return v;
+    });
     let r = Math.random() * total;
     let id = ITEM_ORDER[0];
     for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) { id = ITEM_ORDER[i]; break; } }
@@ -103,6 +122,7 @@ export class ItemSystem {
       case 'torpedo': this.spawnTorpedo(b, b.input.back); break;
       case 'eel': this.spawnEel(b); break;
       case 'mine': this.spawnMine(b); break;
+      case 'chest': this.spawnChest(b); break;
       case 'whirlpool': this.spawnWhirlpool(b); break;
       case 'tidal': this.tidalWave(b); break;
       case 'anchor': this.anchorDrop(b); break;
@@ -263,6 +283,47 @@ export class ItemSystem {
         light.visible = Math.sin(t * 8) > 0;
         const hit = this._boatHit(e.pos, 2.6, e.age < 0.8 ? e.owner : null, 1.8);
         if (hit) { hit.hit(); this.explode(e.pos, true); return false; }
+        return e.age < e.life;
+      },
+    });
+  }
+
+  // Trap chest: sits closed behind the dropper; the first racer to touch it is stopped dead as the bear springs out.
+  spawnChest(b) {
+    const { pos, idx, lat } = this._placeBehind(b, 5);
+    const mesh = cloneSkinned(this.chest.scene);
+    mesh.scale.setScalar(CHEST_SCALE);
+    mesh.rotation.y = b.heading + Math.PI; // keyhole faces the racers coming up behind
+    const mixer = new THREE.AnimationMixer(mesh);
+    mixer.clipAction(this.chest.clips.Idle).play();
+    let sprung = 0;
+    this._add({
+      type: 'chest', mesh, pos, owner: b, idx, lat, life: 40, hazard: true, radius: 2,
+      update: (e, dt, t) => {
+        mixer.update(dt);
+        const y = waveHeight(e.pos.x, e.pos.z, t) - 0.3;
+        if (!e.hazard) {
+          sprung += dt;
+          e.mesh.position.set(e.pos.x, y - Math.max(0, sprung - 1.8) * 3, e.pos.z);
+          return sprung < CHEST_SPRUNG;
+        }
+        e.mesh.position.set(e.pos.x, y, e.pos.z);
+        e.mesh.rotation.z = Math.sin(t * 1.7 + idx) * 0.06;
+        const hit = this._boatHit(e.pos, 2.6, e.age < 0.8 ? e.owner : null, 1.8);
+        if (hit) {
+          e.hazard = false;
+          if (hit.hit(CHEST_STUN, 0)) {
+            hit.boost = 0;
+            if (hit.isPlayer) this.game.hud.toast('🧸 Trap chest! Stopped cold!');
+          }
+          mixer.stopAllAction();
+          const open = mixer.clipAction(this.chest.clips.Open);
+          open.setLoop(THREE.LoopOnce, 1);
+          open.clampWhenFinished = true;
+          open.play();
+          this.game.particles.burst('spray', e.pos.x, y + 1, e.pos.z, 24);
+          if (this.game.player.pos.distanceTo(e.pos) < 70) sfx.boing();
+        }
         return e.age < e.life;
       },
     });

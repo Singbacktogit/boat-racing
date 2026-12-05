@@ -148,6 +148,15 @@ const DRAW = {
     }
     g.beginPath(); g.moveTo(60, 40); g.lineTo(60, 100); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 3; g.stroke();
   },
+  chest(g) {
+    g.beginPath(); g.roundRect(16, 60, 96, 50, 6); outlined(g, sand[600]);
+    g.beginPath(); g.moveTo(16, 62); g.lineTo(16, 48); g.quadraticCurveTo(64, 14, 112, 48); g.lineTo(112, 62); g.closePath();
+    outlined(g, sand[400]);
+    for (const x of [36, 92]) { g.beginPath(); g.moveTo(x, 30); g.lineTo(x, 108); rimmed(g, ink[700], 6, 4); }
+    g.beginPath(); g.roundRect(52, 52, 24, 28, 4); outlined(g, sand[200], 5);
+    g.beginPath(); g.arc(64, 62, 4, 0, Math.PI * 2); g.lineTo(64, 72); g.strokeStyle = LINE; g.lineWidth = 4; g.fillStyle = LINE; g.fill(); g.stroke();
+    shine(g, 44, 40, 7);
+  },
   gold(g) {
     g.save(); g.translate(62, 66);
     for (let k = 0; k < 3; k++) {
