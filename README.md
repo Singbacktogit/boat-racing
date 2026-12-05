@@ -9,6 +9,11 @@ npm run dev      # then open http://localhost:5173
 npm run build    # production build in dist/
 ```
 
+## Play online
+Every push to `main` builds the game and deploys it to GitHub Pages through `.github/workflows/deploy.yml`. The game is served at https://singbacktogit.github.io/boat-racing/.
+
+One-time setup: in the repository's Settings → Pages, set Source to "GitHub Actions".
+
 ## Controls
 | Key | Action |
 |---|---|
